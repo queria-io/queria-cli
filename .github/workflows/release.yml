@@ -1,0 +1,50 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Publish an existing tag without a new release
+        required: false
+        type: string
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - run: uv sync
+
+      - run: uv run pytest
+
+      - uses: python-semantic-release/python-semantic-release@v10
+        id: release
+        if: inputs.tag == ''
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - if: inputs.tag != '' || steps.release.outputs.released == 'true'
+        run: uv build
+
+      - if: inputs.tag != '' || steps.release.outputs.released == 'true'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
