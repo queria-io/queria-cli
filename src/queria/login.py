@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
 import secrets
@@ -92,6 +94,12 @@ def _wait_for_code(server: _CallbackServer, timeout_s: float) -> str | None:
     return server.code
 
 
+def _challenge_of(verifier: str) -> str:
+    """PKCE S256 challenge: base64url (no padding) of the verifier's sha256."""
+    digest = hashlib.sha256(verifier.encode()).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+
+
 def _key_name() -> str:
     return f"CLI ({socket.gethostname()})"[:_NAME_MAX]
 
@@ -99,13 +107,14 @@ def _key_name() -> str:
 def _exchange(
     login_url: str,
     code: str,
+    verifier: str,
     device_id: str,
     extra: dict[str, str],
     command: str = "queria login",
 ) -> dict:
     request = urllib.request.Request(
         f"{login_url}/api/cli-auth/exchange",
-        data=json.dumps({"code": code, "device_id": device_id}).encode(),
+        data=json.dumps({"code": code, "code_verifier": verifier, "device_id": device_id}).encode(),
         headers={
             **extra,
             "Content-Type": "application/json",
@@ -162,7 +171,8 @@ def run(no_browser: bool = False, scopes: tuple[str, ...] = ()) -> None:
 
     login_url = (os.environ.get(ENV_LOGIN_URL) or DEFAULT_LOGIN_URL).rstrip("/")
     name = urllib.parse.quote(_key_name())
-    query = f"name={name}" + (f"&scopes={','.join(scopes)}" if scopes else "")
+    verifier = secrets.token_urlsafe(32)
+    query = f"name={name}&code_challenge={_challenge_of(verifier)}" + (f"&scopes={','.join(scopes)}" if scopes else "")
     command = _refresh_command(scopes) if scopes else "queria login"
     try:
         extra = core.extra_headers()
@@ -209,7 +219,7 @@ def run(no_browser: bool = False, scopes: tuple[str, ...] = ()) -> None:
             )
 
     try:
-        payload = _exchange(login_url, code, auth.device_id(), extra, command)
+        payload = _exchange(login_url, code, verifier, auth.device_id(), extra, command)
         token = payload["token"]
         auth.validate_token(token)
         if scopes:
