@@ -21,7 +21,7 @@ def test_production_auto_attach_query() -> None:
 def test_production_spatial_query() -> None:
     with queria.connect() as conn:
         rows = conn.sql(
-            "SELECT ST_X(geometry) FROM gsi.main.designated_shelter "
+            "SELECT ST_X(geometry) FROM gsi.disaster.designated_shelters "
             "WHERE geometry IS NOT NULL LIMIT 3"
         ).fetchall()
     assert len(rows) == 3
@@ -40,7 +40,7 @@ def test_production_catalog_commands_read_the_api() -> None:
     assert fields["datasource"] == "gsi"
     assert fields["license_url"].startswith("https://")
     tables = catalog.schema_rows(declaration)
-    assert tables and all(row[0] == "main" for row in tables)
+    assert tables and all(row[0] in {"disaster", "geography", "base_map"} for row in tables)
     columns = catalog.column_rows(declaration)
     assert any(row[2] == "GEOMETRY" for row in columns)
 
