@@ -1572,6 +1572,10 @@ def _main(argv: Sequence[str] | None) -> None:
         duckdb.DataError,
     ) as exc:
         fail(str(exc))
+    except duckdb.Error as exc:
+        if _HTTP_TIMEOUT not in str(exc):
+            raise
+        fail(SQL_TIMEOUT_ERROR)
     finally:
         conn.close()
         telemetry.track_command(
@@ -1591,6 +1595,15 @@ def _main(argv: Sequence[str] | None) -> None:
                 duration_ms=round((time.monotonic() - started) * 1000),
                 datasets=args.datasets or "",
             )
+
+
+_HTTP_TIMEOUT = "Timeout was reached"
+
+SQL_TIMEOUT_ERROR = (
+    "The query stopped: reading the data from data.queria.io timed out. "
+    "It is not worth running again as is; read less of the table "
+    "(a WHERE on its keys, fewer columns, or a smaller table) and try again."
+)
 
 
 def _failure_of(exc: BaseException | None, out: str | None) -> str | None:

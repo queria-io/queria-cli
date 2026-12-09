@@ -605,6 +605,19 @@ def test_sql_internal_duckdb_error_keeps_the_traceback(
         run_cli("--storage-url", storage, "sql", "SELECT 1")
 
 
+def test_sql_timeout_is_a_message(
+    storage: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+
+    def timeout(self: object, query: str) -> None:
+        raise duckdb.Error("Timeout was reached")
+
+    monkeypatch.setattr("queria.core.Connection.sql", timeout)
+    with pytest.raises(SystemExit, match="timed out") as exc_info:
+        run_cli("--storage-url", storage, "sql", "SELECT 1")
+    assert exc_info.value.code != 0
+
+
 def test_sql_from_file(
     storage: str, tmp_path: Path, capsys: pytest.CaptureFixture
 ) -> None:
