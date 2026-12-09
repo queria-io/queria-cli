@@ -20,6 +20,7 @@ class _ExchangeStub(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(length))
         self.server.received_codes.append(body.get("code"))
         self.server.received_device_ids.append(body.get("device_id"))
+        self.server.received_verifiers.append(body.get("code_verifier"))
         status, payload = self.server.response
         data = json.dumps(payload).encode()
         self.send_response(status)
@@ -38,6 +39,7 @@ def exchange_server(monkeypatch: pytest.MonkeyPatch):
     server.response = (200, {"token": "qk_testtoken123", "name": "CLI (test)"})
     server.received_codes = []
     server.received_device_ids = []
+    server.received_verifiers = []
     thread = threading.Thread(
         target=functools.partial(server.serve_forever, poll_interval=0.01),
         daemon=True,
@@ -55,6 +57,7 @@ def _fake_browser(query_overrides: dict[str, str] | None = None):
     def fake_open(url: str) -> bool:
         parts = urllib.parse.urlsplit(url)
         params = {k: v[0] for k, v in urllib.parse.parse_qs(parts.query).items()}
+        fake_open.challenges.append(params.get("code_challenge"))
         query = {"code": "browser-code-1234567890", "state": params.get("state", "")}
         query.update(query_overrides or {})
         callback = (
@@ -72,6 +75,7 @@ def _fake_browser(query_overrides: dict[str, str] | None = None):
         threading.Thread(target=visit, daemon=True).start()
         return True
 
+    fake_open.challenges = []
     return fake_open
 
 
@@ -83,10 +87,14 @@ def interactive_stdin(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_login_browser_flow_saves_token(
     exchange_server, monkeypatch: pytest.MonkeyPatch, capsys
 ) -> None:
-    monkeypatch.setattr(login.webbrowser, "open", _fake_browser())
+    browser = _fake_browser()
+    monkeypatch.setattr(login.webbrowser, "open", browser)
     main(["login"])
     assert auth.resolve_token() == ("qk_testtoken123", "config")
     assert exchange_server.received_codes == ["browser-code-1234567890"]
+    # PKCE: the URL carries the challenge of the verifier the exchange then shows
+    (verifier,) = exchange_server.received_verifiers
+    assert browser.challenges == [login._challenge_of(verifier)]
     out = capsys.readouterr().out
     assert "Logged in" in out
     assert "90 days" in out
