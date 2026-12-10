@@ -2,6 +2,49 @@
 
 <!-- version list -->
 
+## v0.67.0 (2026-12-10)
+
+### Bug Fixes
+
+- **sql**: Stop with a one-line message when reading the data times out
+  ([`35cba5e`](https://github.com/queria-io/queria-cli/commit/35cba5e5ff1f69b66fcc8279e2a6cf64a8626adf))
+
+### Chores
+
+- Add the source of the CLI
+  ([`b5b1fb9`](https://github.com/queria-io/queria-cli/commit/b5b1fb92f1509a19be22363f4902dedf5ca846e0))
+
+- **deps**: Bump duckdb from 1.5.5 to 1.5.6
+  ([`d6c1c8a`](https://github.com/queria-io/queria-cli/commit/d6c1c8a8cabc7f345b33d74e1294d48254234189))
+
+- **deps**: Bump the minor-and-patch group with 3 updates
+  ([`824c2d7`](https://github.com/queria-io/queria-cli/commit/824c2d7e0a76350d2b714032c8a0711214ecc18b))
+
+### Documentation
+
+- Point to the MCP server at mcp.queria.io/hub
+  ([`3a39616`](https://github.com/queria-io/queria-cli/commit/3a39616cc06a3a0533bfa62c0ea76cab18852a3b))
+
+- Sync for v0.66.0
+  ([`fef42d9`](https://github.com/queria-io/queria-cli/commit/fef42d9f2704ba30c21778cda1f6ef7d738aa860))
+
+### Features
+
+- **login**: Use PKCE so a stolen login code cannot be exchanged
+  ([`f2d3fc1`](https://github.com/queria-io/queria-cli/commit/f2d3fc1a3b74e786f32beafd579aafafd3aee379))
+
+### Testing
+
+- Dump the stack of a test that hangs for a minute
+  ([`90e386d`](https://github.com/queria-io/queria-cli/commit/90e386dadd543fd25e0330e74e56a2ff36304b1b))
+
+- Flush before waiting so the closed-pipe tests do not hang on Python 3.14
+  ([`337915d`](https://github.com/queria-io/queria-cli/commit/337915d9a7e9badd7c8ebde33fa6bc58878d4de2))
+
+- Read the renamed gsi table in the live tests
+  ([`81ee834`](https://github.com/queria-io/queria-cli/commit/81ee83449984eb4d78767a80d56f85a23069d292))
+
+
 ## v0.66.0 (2026-11-26)
 
 ### Bug Fixes

@@ -1,6 +1,6 @@
 [project]
 name = "queria"
-version = "0.66.0"
+version = "0.67.0"
 description = "Query Japanese open data on Queria (data.queria.io) from the terminal and Python"
 readme = "README.md"
 license = "MIT"
