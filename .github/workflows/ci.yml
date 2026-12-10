@@ -17,4 +17,4 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync
-      - run: uv run pytest
+      - run: uv run pytest -v
