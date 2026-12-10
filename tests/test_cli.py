@@ -1099,6 +1099,7 @@ def test_closed_pipe_with_output_left_in_the_buffer() -> None:
         "import sys\n"
         "def body(argv):\n"
         "    print('x' * 20_000)\n"
+        "    sys.stdout.flush()\n"
         "    print('tail')\n"
         "    sys.stdin.read()\n"
     )
@@ -1111,6 +1112,7 @@ def test_closed_pipe_with_output_left_when_the_command_exits() -> None:
         "import sys\n"
         "def body(argv):\n"
         "    print('x' * 20_000)\n"
+        "    sys.stdout.flush()\n"
         "    print('tail')\n"
         "    sys.stdin.read()\n"
         "    raise SystemExit(0)\n"
