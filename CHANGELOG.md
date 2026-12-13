@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.68.0 (2026-12-13)
+
+### Features
+
+- Remove the org command
+  ([`dd2b3ac`](https://github.com/queria-io/queria-cli/commit/dd2b3ac2b4cc03efc5f064be8c25ad75e73a8d81))
+
+
 ## v0.67.1 (2026-12-13)
 
 ### Bug Fixes
