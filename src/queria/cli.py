@@ -29,7 +29,6 @@ from queria import (
     dataset_versions,
     docs,
     feedback,
-    org,
     reports,
     skills,
     social,
@@ -669,8 +668,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="get a short-lived token with an extra scope (needs a terminal)",
         description=(
             "Approve an extra scope in the browser and save a token that has "
-            "only that scope. `accounts:admin` lets `queria org` change "
-            "organizations; the token expires in 1 hour and is kept next to "
+            "only that scope. `accounts:admin` lets `transfer` move a "
+            "dataset or report to another owner; the token expires in 1 hour and is kept next to "
             "the token from `queria login`."
         ),
     )
@@ -696,7 +695,6 @@ def build_parser() -> argparse.ArgumentParser:
     chat.add_parser(sub)
     views.add_parsers(sub)
     social.add_parser(sub)
-    org.add_parser(sub)
     _add_platform_parsers(sub)
 
     p_docs = sub.add_parser(
@@ -1468,9 +1466,6 @@ def _main(argv: Sequence[str] | None) -> None:
     if args.command == "auth":
         _run_auth(args)
         return
-
-    if args.command == "org":
-        raise SystemExit(org.run(args))
 
     if args.command == "dataset":
         if args.dataset_command == "list":

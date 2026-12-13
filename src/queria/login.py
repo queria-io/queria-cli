@@ -239,7 +239,7 @@ def run(no_browser: bool = False, scopes: tuple[str, ...] = ()) -> None:
         print(f"Token with {', '.join(scopes)} saved to {path} (readable only by you).")
         print(
             "It expires in 1 hour and is used only by the commands that need it "
-            "(`queria org`); your other token stays as it is."
+            "(`dataset transfer` and `report transfer`); your other token stays as it is."
         )
         return
     print(f"Logged in. Token saved to {path} (readable only by you).")
