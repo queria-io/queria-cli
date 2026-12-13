@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime as dt
 import io
 import json
 import os
@@ -1143,3 +1144,19 @@ def test_schema_of_one_table_shows_its_description(
 def test_schema_of_an_unknown_table_exits_non_zero(queria_api) -> None:
     with pytest.raises(SystemExit, match="no table named 'number'"):
         run_cli("schema", "demo", "number")
+
+
+def test_sql_prints_geometries_as_wkt_and_zoned_times_as_text(
+    storage: str, capsys: pytest.CaptureFixture
+) -> None:
+    run_cli(
+        "--storage-url", storage,
+        "sql", "SELECT ST_Point(1, 2) AS g, TIMESTAMPTZ '2026-01-01 00:00:00+00' AS t",
+        "--format", "csv",
+    )
+    header, row = capsys.readouterr().out.splitlines()
+    geometry, time_text = row.split(",")
+    assert (header, geometry) == ("g,t", "POINT (1 2)")
+    # The text is in the session's time zone, which follows the machine.
+    shown = dt.datetime.fromisoformat(time_text + ":00")
+    assert shown == dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
