@@ -252,6 +252,28 @@ def _emit_rows(
     print(f"Wrote {out}", file=sys.stderr)
 
 
+def _readable_column(name: str, type_name: str) -> str | None:
+    """A text form for a column type Python cannot print as is, or None."""
+    quoted = '"' + name.replace('"', '""') + '"'
+    if type_name.startswith("GEOMETRY"):
+        return f"ST_AsText({quoted}) AS {quoted}"
+    if type_name == "TIMESTAMP WITH TIME ZONE":
+        return f"CAST({quoted} AS VARCHAR) AS {quoted}"
+    return None
+
+
+def _readable(rel: duckdb.DuckDBPyRelation) -> duckdb.DuckDBPyRelation:
+    """``rel`` with geometries as WKT and zoned timestamps as text."""
+    names = list(rel.columns)
+    converted = [
+        _readable_column(name, str(type_)) for name, type_ in zip(names, rel.types)
+    ]
+    if not any(converted) or len(set(names)) < len(names):
+        return rel
+    quoted = ['"' + name.replace('"', '""') + '"' for name in names]
+    return rel.project(", ".join(c or q for c, q in zip(converted, quoted)))
+
+
 def _emit(
     conn: core.Connection, sql: str, fmt: str | None, out: str | None
 ) -> int | None:
@@ -268,7 +290,7 @@ def _emit(
             return None
         else:
             with status.waiting("Running the query"):
-                rel = conn.sql(sql)
+                rel = _readable(conn.sql(sql))
                 rows = rel.fetchall()
             with open(out, "w", encoding="utf-8", newline="") as fh:
                 _render(fh, file_fmt, rel.columns, rows)
@@ -277,7 +299,7 @@ def _emit(
         return len(rows)
 
     with status.waiting("Running the query"):
-        rel = conn.sql(sql)
+        rel = _readable(conn.sql(sql))
         rows = rel.fetchall()
     _render(sys.stdout, fmt or "table", rel.columns, rows)
     _note_empty_catalog_view(sql, rows)
