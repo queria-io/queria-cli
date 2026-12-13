@@ -1119,3 +1119,27 @@ def test_closed_pipe_with_output_left_when_the_command_exits() -> None:
     )
     assert status == 1
     assert stderr == b""
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ("schema", "demo", "numbers"),
+        ("schema", "demo", "main", "numbers"),
+        ("schema", "demo.main.numbers"),
+    ],
+)
+def test_schema_of_one_table_shows_its_description(
+    queria_api, capsys: pytest.CaptureFixture, argv: tuple[str, ...]
+) -> None:
+    queria_api.declarations["demo"]["tables"].append(
+        {"schema": "main", "name": "letters", "hidden": False, "columns": []}
+    )
+    run_cli(*argv, "--format", "jsonl")
+    records = [json.loads(line) for line in capsys.readouterr().out.strip().splitlines()]
+    assert [r["table_name"] for r in records] == ["numbers"]
+
+
+def test_schema_of_an_unknown_table_exits_non_zero(queria_api) -> None:
+    with pytest.raises(SystemExit, match="no table named 'number'"):
+        run_cli("schema", "demo", "number")

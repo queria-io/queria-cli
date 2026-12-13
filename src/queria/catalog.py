@@ -306,11 +306,17 @@ def info_rows(
 INFO_COLUMNS = ("field", "value")
 
 
-def schema_rows(declaration: dict[str, Any]) -> list[tuple[Any, ...]]:
-    """``schema``: the tables a reader can query."""
+def schema_rows(
+    declaration: dict[str, Any],
+    table: str | None = None,
+    schema: str | None = None,
+) -> list[tuple[Any, ...]]:
+    """``schema``: the tables a reader can query, or one table (or one schema's)."""
     return [
-        (table.get("schema"), table.get("name"), table.get("description"))
-        for table in published_tables(declaration)
+        (entry.get("schema"), entry.get("name"), entry.get("description"))
+        for entry in published_tables(declaration)
+        if not table or entry.get("name") == table
+        if not schema or entry.get("schema") == schema
     ]
 
 
