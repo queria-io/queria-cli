@@ -1143,3 +1143,25 @@ def test_schema_of_one_table_shows_its_description(
 def test_schema_of_an_unknown_table_exits_non_zero(queria_api) -> None:
     with pytest.raises(SystemExit, match="no table named 'number'"):
         run_cli("schema", "demo", "number")
+
+
+def test_sql_stops_at_the_timeout(storage: str) -> None:
+    with pytest.raises(SystemExit, match="ran past --timeout 0.2s"):
+        run_cli(
+            "--storage-url", storage,
+            "sql", "SELECT count(*) FROM range(100000000000) WHERE hash(range) % 7 = 0",
+            "--timeout", "0.2",
+        )
+
+
+def test_sql_within_the_timeout_prints_the_result(
+    storage: str, capsys: pytest.CaptureFixture
+) -> None:
+    run_cli("--storage-url", storage, "sql", "SELECT 1 AS n", "--timeout", "30", "--format", "csv")
+    assert capsys.readouterr().out.splitlines() == ["n", "1"]
+
+
+@pytest.mark.parametrize("seconds", ["0", "-1", "soon"])
+def test_sql_refuses_a_timeout_that_is_not_positive(storage: str, seconds: str) -> None:
+    with pytest.raises(SystemExit):
+        run_cli("--storage-url", storage, "sql", "SELECT 1", "--timeout", seconds)

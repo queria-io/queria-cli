@@ -665,6 +665,10 @@ class Connection:
         except (duckdb.Error, NoSuchDatasetError):
             raise exc from None
 
+    def interrupt(self) -> None:
+        """Stop the query that is running, from another thread."""
+        self._con.interrupt()
+
     def close(self) -> None:
         """Close the underlying duckdb connection."""
         self._con.close()

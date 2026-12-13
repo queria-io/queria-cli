@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import sys
+import threading
 import time
 import unicodedata
 from collections.abc import Sequence
@@ -635,6 +636,12 @@ def build_parser() -> argparse.ArgumentParser:
             "'alice/sales@<version ID or tag>' reads an earlier version "
             "(`queria dataset versions` lists them)"
         ),
+    )
+    p_sql.add_argument(
+        "--timeout",
+        type=_positive_seconds,
+        metavar="SECONDS",
+        help="stop the query when it has run this long",
     )
     _add_output_args(p_sql)
 
@@ -1569,7 +1576,7 @@ def _main(argv: Sequence[str] | None) -> None:
                 for spec in args.datasets.split(","):
                     if spec.strip():
                         conn.attach(*core.parse_dataset_spec(spec))
-            rows = _emit(conn, args.query, args.format, args.out)
+            rows = _emit_within(conn, args.query, args.format, args.out, args.timeout)
         ok = True
     except core.NoSuchDatasetError as exc:
         if exc.suggested:
@@ -1605,6 +1612,48 @@ def _main(argv: Sequence[str] | None) -> None:
                 duration_ms=round((time.monotonic() - started) * 1000),
                 datasets=args.datasets or "",
             )
+
+
+def _positive_seconds(text: str) -> float:
+    try:
+        seconds = float(text)
+    except ValueError:
+        seconds = 0.0
+    if not seconds > 0:
+        raise argparse.ArgumentTypeError(f"expected a number of seconds above 0, got {text!r}")
+    return seconds
+
+
+def _emit_within(
+    conn: core.Connection,
+    sql: str,
+    fmt: str | None,
+    out: str | None,
+    timeout: float | None,
+) -> int | None:
+    """``_emit``, stopped with a message once ``timeout`` seconds have passed."""
+    if timeout is None:
+        return _emit(conn, sql, fmt, out)
+    timed_out = threading.Event()
+
+    def stop() -> None:
+        timed_out.set()
+        conn.interrupt()
+
+    timer = threading.Timer(timeout, stop)
+    timer.start()
+    try:
+        return _emit(conn, sql, fmt, out)
+    except duckdb.InterruptException:
+        if not timed_out.is_set():
+            raise
+        fail(
+            f"The query stopped: it ran past --timeout {timeout:g}s. Read less of "
+            "the table (a WHERE on its keys, fewer columns, or a smaller table), "
+            "or give a longer --timeout."
+        )
+    finally:
+        timer.cancel()
 
 
 _HTTP_TIMEOUT = "Timeout was reached"
