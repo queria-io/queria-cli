@@ -585,6 +585,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_schema = sub.add_parser("schema", help="list a dataset's tables")
     p_schema.add_argument("dataset")
+    p_schema.add_argument(
+        "table",
+        nargs="*",
+        metavar="[schema] table",
+        help="show only this table, with its description; "
+        "a schema before it narrows to the table in that schema",
+    )
     _add_output_args(p_schema)
 
     p_columns = sub.add_parser("columns", help="list a dataset's columns")
@@ -1160,6 +1167,32 @@ def _catalog_names(token: str | None) -> list[str]:
     return [str(row.get("name")) for row in rows]
 
 
+def _table_argument(
+    args: argparse.Namespace, name: str, rest: list[str], declaration: dict[str, Any]
+) -> tuple[str | None, str | None]:
+    """The schema and table named after the dataset, dotted or spaced."""
+    names = list(args.table)
+    if len(names) == 2 and not rest:
+        rest, names = names, []
+    if len(names) > 1:
+        raise catalog.CatalogError(
+            f"expected `queria {args.command} <dataset> [<schema>] [<table>]`"
+            f" (got {' '.join([args.dataset, *names])!r})"
+        )
+    schema, dotted_table = _qualified_name(name, rest, declaration)
+    table = names[0] if names else None
+    if table and dotted_table and table != dotted_table:
+        raise catalog.CatalogError(
+            f"{args.dataset!r} already names table {dotted_table!r};"
+            f" drop the extra {table!r}."
+        )
+    table = table or dotted_table
+    known = catalog.table_names(declaration)
+    if table and table not in known:
+        raise catalog.CatalogError(core.no_such_table_message(name, table, known))
+    return schema, table
+
+
 def _qualified_name(
     dataset: str, rest: list[str], declaration: dict[str, Any]
 ) -> tuple[str | None, str | None]:
@@ -1278,33 +1311,15 @@ def _run_catalog(args: argparse.Namespace, token: str | None) -> None:
         rows = catalog.info_rows(dataset, declaration)
         _emit_rows(catalog.INFO_COLUMNS, rows, args.format, args.out)
         return
+    schema, table = _table_argument(args, name, rest, declaration)
     if args.command == "schema":
-        rows = catalog.schema_rows(declaration)
+        rows = catalog.schema_rows(declaration, table, schema)
         _emit_rows(catalog.SCHEMA_COLUMNS, rows, args.format, args.out)
         return
-    names = list(args.table)
-    if len(names) == 2 and not rest:
-        rest, names = names, []
-    if len(names) > 1:
-        raise catalog.CatalogError(
-            "expected `queria columns <dataset> [<schema>] [<table>]`"
-            f" (got {' '.join([args.dataset, *names])!r})"
-        )
-    schema, dotted_table = _qualified_name(name, rest, declaration)
-    table = names[0] if names else None
-    if table and dotted_table and table != dotted_table:
-        raise catalog.CatalogError(
-            f"{args.dataset!r} already names table {dotted_table!r};"
-            f" drop the extra {table!r}."
-        )
-    table = table or dotted_table
     if not table:
         rows = catalog.column_rows(declaration, table, schema)
         _emit_rows(catalog.COLUMN_COLUMNS, rows, args.format, args.out)
         return
-    known = catalog.table_names(declaration)
-    if table not in known:
-        raise catalog.CatalogError(core.no_such_table_message(name, table, known))
     handle, short = str(dataset["handle"]), str(dataset["name"])
 
     @functools.cache
