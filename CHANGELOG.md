@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.67.1 (2026-12-13)
+
+### Bug Fixes
+
+- Read data files from the dataset's tables/ folder
+  ([`2bd0908`](https://github.com/queria-io/queria-cli/commit/2bd090879813c847202e8c07ebc27ed897c44eff))
+
+
 ## v0.67.0 (2026-12-10)
 
 ### Bug Fixes
