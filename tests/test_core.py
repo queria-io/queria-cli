@@ -681,11 +681,10 @@ def test_data_files_are_read_from_the_datasets_data_folder() -> None:
     from queria.core import _data_path
 
     url = "https://data.queria.io/datasets/alice/sales/metadata.db"
-    assert _data_path(f"{url}?v=1", True) == "https://data.queria.io/datasets/alice/sales/tables/"
+    assert _data_path(f"{url}?v=1") == "https://data.queria.io/datasets/alice/sales/tables/"
     previous = "https://data.queria.io/datasets/alice/sales/ducklake.duckdb"
-    assert _data_path(previous, True) == "https://data.queria.io/datasets/alice/sales/tables/"
-    assert _data_path("/tmp/s/sales/metadata.db", True) == "/tmp/s/sales/metadata.db.files/"
-    assert _data_path(url, False) == f"{url}.files/"
+    assert _data_path(previous) == "https://data.queria.io/datasets/alice/sales/tables/"
+    assert _data_path("/tmp/s/sales/metadata.db") == "/tmp/s/sales/tables/"
 
 
 def _fdl_dataset(root: Path, version_id: str, dependencies: dict) -> None:

@@ -88,7 +88,7 @@ def block_network(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatc
 def _attach_writable(con: duckdb.DuckDBPyConnection, root: str, alias: str) -> None:
     con.execute(
         f"ATTACH 'ducklake:{root}/{alias}/metadata.db' AS {alias} "
-        f"(DATA_PATH '{root}/{alias}/metadata.db.files/')"
+        f"(DATA_PATH '{root}/{alias}/tables/')"
     )
 
 
@@ -249,7 +249,7 @@ def _dataset(name: str, visibility: str = "private") -> dict:
         "visibility": visibility,
         "status": "active",
         "public_url": f"{PUBLIC_HOST}/datasets/{HANDLE}/{name}",
-        "data_path": f"{PUBLIC_HOST}/datasets/{HANDLE}/{name}/ducklake.duckdb.files/",
+        "data_path": f"{PUBLIC_HOST}/datasets/{HANDLE}/{name}/tables/",
         "catalog_etag": None,
     }
 

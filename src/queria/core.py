@@ -120,11 +120,8 @@ _METADATA_NAMES = ("/metadata.db", "/ducklake.duckdb")
 _METADATA = "metadata.db"
 
 
-def _data_path(catalog_url: str, resolved: bool) -> str:
-    base = catalog_url.split("?", 1)[0]
-    if resolved and base.startswith(("https://", "http://")) and base.endswith(_METADATA_NAMES):
-        return base.rpartition("/")[0] + "/tables/"
-    return f"{catalog_url}.files/"
+def _data_path(catalog_url: str) -> str:
+    return catalog_url.split("?", 1)[0].rpartition("/")[0] + "/tables/"
 
 
 class RateLimitError(RuntimeError):
@@ -369,7 +366,7 @@ class Connection:
         resolved = catalog_url is not None
         if catalog_url is None:
             catalog_url = f"{self.storage}/{name}/{_METADATA}"
-        data_path = _data_path(catalog_url, resolved)
+        data_path = _data_path(catalog_url)
         root = _fdl_root(catalog_url)
         if version is not None:
             catalog_url = catalog_url_at(catalog_url, version)
