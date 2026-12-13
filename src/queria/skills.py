@@ -17,8 +17,12 @@ import yaml
 
 from queria import core
 
+# The skills release this version of the CLI installs, and the digest of its
+# files (`digest`). Update both with scripts/pin_skills.py <tag>.
+SKILLS_TAG = "v0.8.1"
+SKILLS_SHA256 = "8bb9af2ccac9a256467fb3cad1295bfab4f83fd21c9182cb4bbb1de8e4bc4905"
 DEFAULT_SOURCE_URL = (
-    "https://github.com/queria-io/skills/archive/refs/heads/main.tar.gz"
+    f"https://github.com/queria-io/skills/archive/refs/tags/{SKILLS_TAG}.tar.gz"
 )
 ENV_SOURCE_URL = "QUERIA_SKILLS_URL"
 
@@ -297,10 +301,33 @@ def _description(body: bytes) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+def digest(skills: dict[str, Skill]) -> str:
+    """SHA-256 over every file's path and SHA-256, so it does not depend on how
+    the archive was packed."""
+    lines = sorted(
+        f"{name}/{path}\0{hashlib.sha256(body).hexdigest()}"
+        for name, skill in skills.items()
+        for path, body in skill.files.items()
+    )
+    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+
+
+def verify(skills: dict[str, Skill]) -> dict[str, Skill]:
+    """``skills`` if they are the release this CLI pins; a source set in
+    QUERIA_SKILLS_URL is taken as it is."""
+    if os.environ.get(ENV_SOURCE_URL) or digest(skills) == SKILLS_SHA256:
+        return skills
+    raise SkillsError(
+        f"The skills at {DEFAULT_SOURCE_URL} do not match the ones this version of "
+        "queria was released with, so nothing was installed. Update queria, or "
+        "install the skills from https://github.com/queria-io/skills."
+    )
+
+
 def load() -> tuple[dict[str, Skill], float | None]:
     """Every published skill, and when the cached archive answered instead."""
     data, cached_at = fetch()
-    return read_archive(data), cached_at
+    return verify(read_archive(data)), cached_at
 
 
 def not_found_message(name: str, candidates: list[str]) -> str:

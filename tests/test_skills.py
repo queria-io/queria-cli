@@ -487,3 +487,25 @@ def test_the_published_skills_still_install() -> None:
     assert "queria" in published
     assert published["queria"].description
     assert b"uvx queria" in published["queria"].files["SKILL.md"]
+
+
+def test_the_pinned_release_is_verified_by_its_files(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(skills.ENV_SOURCE_URL, raising=False)
+    published = skills.read_archive(build_archive())
+    monkeypatch.setattr(skills, "SKILLS_SHA256", skills.digest(published))
+    assert skills.verify(published) == published
+    first = next(iter(published.values()))
+    edited = skills.Skill(
+        first.name, first.description, {**first.files, "SKILL.md": b"changed"}
+    )
+    changed = {**published, first.name: edited}
+    with pytest.raises(skills.SkillsError, match="do not match"):
+        skills.verify(changed)
+
+
+def test_a_source_set_in_the_environment_is_not_verified(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(skills.ENV_SOURCE_URL, "http://127.0.0.1/skills.tar.gz")
+    published = skills.read_archive(build_archive())
+    assert skills.verify(published) == published
