@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.69.0 (2026-12-13)
+
+### Features
+
+- **schema**: Show one table when a table name is given
+  ([`2e5a894`](https://github.com/queria-io/queria-cli/commit/2e5a894b0d33888c7ee3c913b3ba81a1c812fc5e))
+
+
 ## v0.68.0 (2026-12-13)
 
 ### Features
