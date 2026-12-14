@@ -1,13 +1,8 @@
 
 from __future__ import annotations
 
-import functools
-import io
 import json
-import tarfile
-import threading
 import time
-from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
@@ -36,70 +31,19 @@ Run `uvx queria create <name>`.
 """
 
 FILES = {
-    "skills/queria/SKILL.md": QUERIA_SKILL,
-    "skills/queria/references/sql-recipes.md": b"# Recipes\n",
-    "skills/queria-publish-dataset/SKILL.md": PUBLISH_SKILL,
-    "skills/notes/README.md": b"# Notes\n",
+    "queria/SKILL.md": QUERIA_SKILL,
+    "queria/references/sql-recipes.md": b"# Recipes\n",
+    "queria-publish-dataset/SKILL.md": PUBLISH_SKILL,
+    "notes/README.md": b"# Notes\n",
     "README.md": b"# Queria Skills\n",
 }
 
-PREFIX = "skills-main"
-
-
-def build_archive(
-    files: dict[str, bytes] | None = None,
-    *,
-    extra: list[tarfile.TarInfo] | None = None,
-) -> bytes:
-    buffer = io.BytesIO()
-    with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
-        for name, body in (FILES if files is None else files).items():
-            info = tarfile.TarInfo(f"{PREFIX}/{name}")
-            info.size = len(body)
-            info.mtime = 0
-            archive.addfile(info, io.BytesIO(body))
-        for info in extra or []:
-            archive.addfile(info)
-    return buffer.getvalue()
-
-
-class _ArchiveStub(BaseHTTPRequestHandler):
-    def do_GET(self) -> None:
-        self.server.requests.append(self.path)
-        data = self.server.archive
-        if data is None:
-            self.send_response(404)
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-            return
-        self.send_response(200)
-        self.send_header("Content-Type", "application/gzip")
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
-
-    def log_message(self, format: str, *args: object) -> None:  # noqa: A002
-        pass
-
 
 @pytest.fixture
-def skills_source(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-    server = HTTPServer(("127.0.0.1", 0), _ArchiveStub)
-    server.requests = []
-    server.archive = build_archive()
-    thread = threading.Thread(
-        target=functools.partial(server.serve_forever, poll_interval=0.01),
-        daemon=True,
-    )
-    thread.start()
-    monkeypatch.setenv(
-        skills.ENV_SOURCE_URL,
-        f"http://127.0.0.1:{server.server_address[1]}/skills.tar.gz",
-    )
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
-    yield server
-    server.shutdown()
-    server.server_close()
+def skills_source(monkeypatch: pytest.MonkeyPatch) -> dict[str, bytes]:
+    files = dict(FILES)
+    monkeypatch.setattr(skills, "_bundled_files", lambda: files)
+    return files
 
 
 @pytest.fixture
@@ -127,8 +71,7 @@ def test_list_names_every_skill_with_its_description(
 
 
 def test_a_directory_without_a_skill_md_is_not_a_skill(skills_source) -> None:
-    published, _ = skills.load()
-    assert "notes" not in published
+    assert "notes" not in skills.load()
 
 
 def test_show_prints_the_skill_md(
@@ -403,87 +346,10 @@ def test_a_plain_file_where_the_directory_belongs_is_not_removed_either(
     assert (directory / "queria").read_bytes() == b"not a directory\n"
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        f"{PREFIX}/skills/../../escaped/SKILL.md",
-        "/etc/skills/evil/SKILL.md",
-        f"{PREFIX}/skills/../evil/SKILL.md",
-        f"{PREFIX}/skills/queria/C:/Users/you/.claude/skills/x/SKILL.md",
-        f"{PREFIX}/skills/C:/evil/SKILL.md",
-    ],
-)
-def test_a_path_that_climbs_out_is_not_a_file_to_install(name: str) -> None:
-    assert skills._member_path(name) is None
-
-
-def test_a_symlink_member_is_not_recreated(skills_source, workspace: Path) -> None:
-    link = tarfile.TarInfo(f"{PREFIX}/skills/queria/passwd")
-    link.type = tarfile.SYMTYPE
-    link.linkname = "/etc/passwd"
-    skills_source.archive = build_archive(extra=[link])
-
-    main(["skills", "install", "queria"])
-
-    assert not (workspace / ".agents/skills/queria/passwd").exists()
-
-
-def test_an_oversized_file_stops_the_install(
-    skills_source, workspace: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(skills, "_MAX_FILE_BYTES", 16)
-    with pytest.raises(SystemExit) as exit_info:
-        main(["skills", "install"])
-    assert "larger than" in str(exit_info.value)
-    assert not (workspace / ".agents").exists()
-
-
-def test_an_archive_with_no_skills_says_so(skills_source, workspace: Path) -> None:
-    skills_source.archive = build_archive({"README.md": b"# nothing here\n"})
-    with pytest.raises(SystemExit) as exit_info:
-        main(["skills", "list"])
-    assert "no skills" in str(exit_info.value)
-
-
-def _take_the_source_down(server) -> None:
-    server.shutdown()
-    server.server_close()
-
-
-def test_the_cache_answers_when_github_is_unreachable(
-    skills_source, workspace: Path, capsys: pytest.CaptureFixture
-) -> None:
-    main(["skills", "list"])
-    capsys.readouterr()
-
-    _take_the_source_down(skills_source)
-    main(["skills", "install", "queria"])
-
-    assert (workspace / ".agents/skills/queria/SKILL.md").read_bytes() == QUERIA_SKILL
-    assert "cached" in capsys.readouterr().err
-
-
-def test_nothing_cached_and_nothing_reachable_fails(skills_source) -> None:
-    _take_the_source_down(skills_source)
-    with pytest.raises(SystemExit) as exit_info:
-        main(["skills", "list"])
-    assert "could not reach" in str(exit_info.value)
-
-
-def test_an_archive_that_is_gone_is_not_answered_from_the_cache(
-    skills_source, workspace: Path
-) -> None:
-    main(["skills", "list"])
-
-    skills_source.archive = None
-    with pytest.raises(SystemExit) as exit_info:
-        main(["skills", "list"])
-    assert "404" in str(exit_info.value)
-
-
-@pytest.mark.network
-def test_the_published_skills_still_install() -> None:
-    published, _ = skills.load()
-    assert "queria" in published
-    assert published["queria"].description
-    assert b"uvx queria" in published["queria"].files["SKILL.md"]
+def test_the_bundled_skills_load() -> None:
+    bundled = skills.load()
+    assert list(bundled) == ["queria-cli"]
+    skill = bundled["queria-cli"]
+    assert skill.description.startswith("Explore and query Queria")
+    assert b"uvx queria" in skill.files["SKILL.md"]
+    assert set(skill.files) >= {"references/sql-recipes.md", "references/feedback.md"}

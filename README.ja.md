@@ -84,15 +84,15 @@ with queria.connect() as conn:
 
 ## エージェントスキル
 
-コーディングエージェントにデータの探し方と引き方を教える [Queria のエージェントスキル](https://github.com/queria-io/skills)をインストールします:
+CLI に同梱のエージェントスキルをインストールします。コーディングエージェントに、CLI でのデータの探し方と引き方を教えます:
 
 ```bash
-queria skills list                   # 配布しているスキルの一覧
+queria skills list                   # CLI に同梱のスキルの一覧
 queria skills install                # このプロジェクトに導入
 queria skills install --global       # このマシンの全プロジェクトに導入
 ```
 
-書き込み先は Codex・Cursor・OpenCode などが読む `.agents/skills` と、Claude Code が設定されている環境では `.claude/skills` です。自分で書き換えたスキルは `--force` なしには置き換えません。
+書き込み先は Codex・Cursor・OpenCode などが読む `.agents/skills` と、Claude Code が設定されている環境では `.claude/skills` です。自分で書き換えたスキルは `--force` なしには置き換えません。スキルはインストール中の CLI のバージョンに合わせてあるので、CLI を更新したら `skills install` をもう一度実行します。CLI によらない分析のスキルは [queria-io/skills](https://github.com/queria-io/skills) で配布しています。
 
 ## MCP サーバー
 

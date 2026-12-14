@@ -780,8 +780,8 @@ def build_parser() -> argparse.ArgumentParser:
         "skills",
         help="install Queria's agent skills where your coding agent reads them",
         description=(
-            "Install the agent skills published at "
-            "https://github.com/queria-io/skills. `skills list` names them, "
+            "Install the agent skills that ship with this version of queria, "
+            "for using the CLI. `skills list` names them, "
             "`skills show <name>` prints one, `skills install` writes them "
             "into this project."
         ),
@@ -789,7 +789,7 @@ def build_parser() -> argparse.ArgumentParser:
     skills_sub = p_skills.add_subparsers(dest="skills_command", required=True)
     p_skills_list = skills_sub.add_parser(
         "list",
-        help="list the skills Queria publishes",
+        help="list the skills that ship with queria",
         description=(
             "List every published skill, with the name `skills install` and "
             "`skills show` take."
@@ -988,8 +988,7 @@ def _run_docs(args: argparse.Namespace) -> None:
 
 
 def _run_skills(args: argparse.Namespace) -> None:
-    published, cached_at = skills.load()
-    _cached_note(cached_at, skills.source_url())
+    published = skills.load()
 
     if args.skills_command == "list":
         _emit_rows(
