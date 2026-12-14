@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.69.1 (2026-12-14)
+
+### Bug Fixes
+
+- **sql**: Print geometries as WKT and zoned timestamps as text
+  ([`f73f8b4`](https://github.com/queria-io/queria-cli/commit/f73f8b444fb500a1e947a3cfc61b0c7f790074f3))
+
+
 ## v0.69.0 (2026-12-13)
 
 ### Features
