@@ -16,8 +16,6 @@ from queria import core
 if TYPE_CHECKING:
     from importlib.resources.abc import Traversable
 
-BUNDLED = "bundled_skills"
-
 _FRONTMATTER_RE = re.compile(r"\A---\r?\n(?P<body>.*?)\r?\n---[ \t]*\r?\n", re.DOTALL)
 
 LIST_COLUMNS = ("name", "description")
@@ -139,7 +137,7 @@ def from_files(files: dict[str, bytes]) -> dict[str, Skill]:
 
 
 def _bundled_files() -> dict[str, bytes]:
-    root = resources.files("queria") / BUNDLED
+    root = resources.files(__name__)
 
     def walk(node: Traversable, prefix: str) -> dict[str, bytes]:
         return {
