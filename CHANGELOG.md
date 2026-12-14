@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.70.0 (2026-12-14)
+
+### Features
+
+- **skills**: Ship the CLI skill with the package instead of downloading it
+  ([`b6abc02`](https://github.com/queria-io/queria-cli/commit/b6abc02420449fdb9f5857b45a314e89446ba0af))
+
+
 ## v0.69.1 (2026-12-14)
 
 ### Bug Fixes
