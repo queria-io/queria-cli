@@ -84,15 +84,15 @@ with queria.connect() as conn:
 
 ## Agent skills
 
-Install the [Queria agent skills](https://github.com/queria-io/skills), which teach a coding agent how to find and query the data:
+Install the agent skill that ships with the CLI, which teaches a coding agent how to find and query the data with it:
 
 ```bash
-queria skills list                   # every published skill
+queria skills list                   # the skills that ship with the CLI
 queria skills install                # install them into this project
 queria skills install --global       # or for every project on this machine
 ```
 
-They go into `.agents/skills`, which Codex, Cursor, OpenCode and others read, and into `.claude/skills` wherever Claude Code is set up. A skill you have edited yourself is never replaced without `--force`.
+They go into `.agents/skills`, which Codex, Cursor, OpenCode and others read, and into `.claude/skills` wherever Claude Code is set up. A skill you have edited yourself is never replaced without `--force`. The skill matches the installed version of the CLI; run `skills install` again after updating it. Skills for analysis that do not depend on the CLI are published at [queria-io/skills](https://github.com/queria-io/skills).
 
 ## MCP server
 
