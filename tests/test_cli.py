@@ -45,6 +45,26 @@ def test_list_reads_past_the_first_page(
     assert [get["query"]["offset"] for get in queria_api.gets] == [["0"], ["200"]]
 
 
+def test_schema_without_a_dataset_lists_every_dataset_table(
+    queria_api, capsys: pytest.CaptureFixture
+) -> None:
+    queria_api.catalog = [
+        *queria_api.catalog,
+        dict(queria_api.catalog[0], name="draft"),
+    ]
+    run_cli("schema", "--format", "json")
+    records = json.loads(capsys.readouterr().out)
+    assert records == [
+        {
+            "handle": "alice",
+            "datasource": "demo",
+            "schema_name": "main",
+            "table_name": "numbers",
+            "description": "A tiny numbers table",
+        }
+    ]
+
+
 def test_schema_of_a_qualified_name_skips_the_resolve(queria_api) -> None:
     run_cli("schema", "alice/demo")
     assert [get["path"] for get in queria_api.gets] == [

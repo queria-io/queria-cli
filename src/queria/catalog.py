@@ -7,6 +7,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from queria import api, auth, core
@@ -16,6 +17,8 @@ _TIMEOUT_S = 30
 SEARCH_TYPES = ("datasets", "tables", "columns")
 
 PAGE_SIZE = 200
+
+_PARALLEL_READS = 16
 
 
 class CatalogError(RuntimeError):
@@ -140,10 +143,12 @@ class Client:
         dataset = payload.get("dataset")
         declaration = payload.get("declaration")
         if not isinstance(dataset, dict) or not isinstance(declaration, dict):
-            raise CatalogError(
+            unpublished = CatalogError(
                 f"{name} has not published a declaration yet, so there is "
                 f"nothing to show. It is listed by `queria list`."
             )
+            unpublished.unpublished = True  # type: ignore[attr-defined]
+            raise unpublished
         return dataset, _tabledoc_names(declaration)
 
     def profile(
@@ -321,6 +326,27 @@ def schema_rows(
 
 
 SCHEMA_COLUMNS = ("schema_name", "table_name", "description")
+
+
+def every_table_rows(client: Client) -> list[tuple[Any, ...]]:
+    """``schema`` without a dataset: every dataset's tables, in one run."""
+
+    def tables_of(row: dict[str, Any]) -> list[tuple[Any, ...]]:
+        handle, name = str(row["handle"]), str(row["name"])
+        try:
+            _, declaration = client.declaration(f"{handle}/{name}")
+        except CatalogError as exc:
+            if getattr(exc, "unpublished", False):
+                return []
+            raise
+        return [(handle, name, *table) for table in schema_rows(declaration)]
+
+    with ThreadPoolExecutor(max_workers=_PARALLEL_READS) as pool:
+        found = pool.map(tables_of, client.list_datasets())
+        return [row for rows in found for row in rows]
+
+
+EVERY_TABLE_COLUMNS = ("handle", "datasource", *SCHEMA_COLUMNS)
 
 
 def column_rows(

@@ -606,8 +606,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_info.add_argument("dataset")
     _add_output_args(p_info)
 
-    p_schema = sub.add_parser("schema", help="list a dataset's tables")
-    p_schema.add_argument("dataset")
+    p_schema = sub.add_parser(
+        "schema", help="list a dataset's tables (every dataset's when omitted)"
+    )
+    p_schema.add_argument("dataset", nargs="?")
     p_schema.add_argument(
         "table",
         nargs="*",
@@ -1331,6 +1333,10 @@ def _run_catalog(args: argparse.Namespace, token: str | None) -> None:
             args.format,
             args.out,
         )
+        return
+    if args.command == "schema" and not args.dataset:
+        rows = catalog.every_table_rows(client)
+        _emit_rows(catalog.EVERY_TABLE_COLUMNS, rows, args.format, args.out)
         return
 
     name, *rest = args.dataset.split(".")
