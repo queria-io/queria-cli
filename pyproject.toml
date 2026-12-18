@@ -18,6 +18,9 @@ dependencies = [
 build = [
     "uv>=0.8.20,<0.14.0",
 ]
+chart = [
+    "playwright>=1.50",
+]
 
 [project.urls]
 Homepage = "https://docs.queria.io/"
