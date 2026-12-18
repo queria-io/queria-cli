@@ -727,6 +727,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_fdl_credential.add_argument("operation", help="get (others do nothing)")
 
     _add_dataset_parser(sub)
+    chart = sub.add_parser("chart", help="render editable chart definitions")
+    image = chart.add_subparsers(dest="chart_command", required=True).add_parser(
+        "image", help="export a chart JSON file as PNG"
+    )
+    image.add_argument("input", type=Path, help="chart definition (.json)")
+    image.add_argument("-o", "--output", type=Path, required=True, help="PNG output path")
+    image.add_argument(
+        "--renderer", type=Path,
+        help="execute a trusted local copy of https://queria.io/chart-image/v1.js offline",
+    )
+
     reports.add_parser(sub)
     chat.add_parser(sub)
     views.add_parsers(sub)
@@ -1455,6 +1466,15 @@ def _main(argv: Sequence[str] | None) -> None:
 
     if args.command == "sql":
         args.query = _read_sql(args.query, args.file)
+
+    if args.command == "chart":
+        from queria.chart import export_png
+
+        try:
+            export_png(args.input, args.output, args.renderer)
+        except (OSError, ValueError, RuntimeError) as exc:
+            fail(str(exc))
+        return
 
     if args.command == "telemetry":
         _run_telemetry(args)

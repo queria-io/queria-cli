@@ -31,6 +31,16 @@ queria sql "SELECT * FROM zipcode.main.zipcodes" --out zipcodes.parquet
 
 テーブルは `<dataset>.<schema>.<table>` で参照します。参照したデータセットは自動的に ATTACH されます。
 
+## グラフの画像出力
+
+Queria でグラフの定義を `chart.json` として保存します。コマンドは `https://queria.io/chart-image/v1.js` から描画用のスクリプトを取得し、端末内で画像を作ります。JSON は送信しません。オフラインで使う場合はスクリプトを保存し、`--renderer ./v1.js` を付けます。信頼できるファイルだけを指定してください。
+
+```bash
+pip install 'queria[chart]'
+python -m playwright install chromium
+queria chart image chart.json -o chart.png
+```
+
 ## データセットを公開する
 
 データセットは [fdl](https://fdl.queria.io) で作るバージョンです（`fdl commit` と `fdl push`）。説明は `tabledoc.yml` とテーブルごとの `<テーブル>.tabledoc.yml` に書き、[tabledoc](https://tabledoc.queria.io) でバージョンに入れます。

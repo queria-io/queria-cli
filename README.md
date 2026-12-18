@@ -31,6 +31,16 @@ queria sql "SELECT * FROM zipcode.main.zipcodes" --out zipcodes.parquet
 
 Tables are referenced as `<dataset>.<schema>.<table>`. Referenced datasets are attached automatically.
 
+## Export a chart
+
+Save a chart definition from Queria as `chart.json`. The command downloads the renderer from `https://queria.io/chart-image/v1.js` and renders locally. Your JSON stays on your device. For offline use, save that script and add `--renderer ./v1.js`. Only use a trusted script.
+
+```bash
+pip install 'queria[chart]'
+python -m playwright install chromium
+queria chart image chart.json -o chart.png
+```
+
 ## Publishing a dataset
 
 A dataset is a version made with [fdl](https://fdl.queria.io) (`fdl commit` and `fdl push`). Its description is written in `tabledoc.yml` and a `<table>.tabledoc.yml` per table, and put into the version with [tabledoc](https://tabledoc.queria.io):
