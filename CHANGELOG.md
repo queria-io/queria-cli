@@ -2,6 +2,19 @@
 
 <!-- version list -->
 
+## v0.71.0 (2026-12-18)
+
+### Features
+
+- **schema**: List every dataset's tables when the dataset is omitted
+  ([`43c03bd`](https://github.com/queria-io/queria-cli/commit/43c03bd98d5fea02557c25d611a9f166b9bd0c15))
+
+### Refactoring
+
+- **skills**: Keep the bundled skills in the skills package
+  ([`fbf6414`](https://github.com/queria-io/queria-cli/commit/fbf6414740a99a9baa0f8090018829101567fe97))
+
+
 ## v0.70.0 (2026-12-14)
 
 ### Features
