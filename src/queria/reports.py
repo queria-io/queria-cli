@@ -54,12 +54,9 @@ def _read(path: str) -> str:
         raise api.ApiError(f"could not read {path} ({exc.strerror})") from exc
 
 
-OG_IMAGE_NAME = "og.webp"
-
-
 def figure_files(source: str, folder: Path) -> list[Path]:
-    """The images that go up with the Markdown: `og.webp`, then the ones it shows by name."""
-    names = dict.fromkeys([OG_IMAGE_NAME, *IMAGE_REF_RE.findall(source)])
+    """The images that go up with the Markdown: the ones it shows by name."""
+    names = dict.fromkeys(IMAGE_REF_RE.findall(source))
     return [folder / name for name in names if (folder / name).is_file()]
 
 
