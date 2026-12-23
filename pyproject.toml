@@ -16,7 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 build = [
-    "uv>=0.8.20,<0.14.0",
+    "uv>=0.8.20,<0.15.0",
 ]
 
 [project.urls]
