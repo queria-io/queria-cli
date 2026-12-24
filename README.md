@@ -4,7 +4,7 @@ English | [日本語](https://github.com/queria-io/queria-cli/blob/main/README.j
 
 Query Japanese open data on [Queria](https://data.queria.io) from the terminal and Python.
 
-A client for the Japanese open data published on [Queria](https://data.queria.io) — e-Stat, National Land Numerical Information, EDINET, the Japan Meteorological Agency, and more. Explore it from the terminal and Python, and create and manage your own datasets. The data is published in DuckLake format, and all computation runs locally in DuckDB.
+Queria has data from e-Stat, National Land Numerical Information, EDINET, the Japan Meteorological Agency and other sources. You can also create and manage your own datasets. Datasets are in DuckLake format, and queries run on your machine in DuckDB.
 
 ## Installation
 
@@ -46,7 +46,7 @@ See [Publish data](https://docs.queria.io/en/publish) for the whole procedure.
 
 ## API token
 
-The client works without a token, but rate limits apply. Logging in via the browser issues a token (valid for 90 days) and raises the limit:
+You can use the client without a token, but the rate limit is lower. To raise it, log in from the browser, which gives you a token that lasts 90 days:
 
 ```bash
 queria login                    # opens the browser for approval
@@ -54,7 +54,7 @@ queria login --no-browser       # for SSH etc.: paste the code shown on the page
 queria logout                   # remove the saved token
 ```
 
-Tokens can also be issued manually at [https://queria.io/profile/api-keys](https://queria.io/profile/api-keys) (for CI and other tools) and registered with:
+For CI and other tools, create a token at [https://queria.io/profile/api-keys](https://queria.io/profile/api-keys) and save it with:
 
 ```bash
 queria auth set-token <token>   # saved to ~/.config/queria/config.toml
@@ -63,7 +63,7 @@ queria auth status              # check
 
 You can also pass a token via the `--token` option or the `QUERIA_TOKEN` environment variable (in that order of precedence).
 
-Setting `QUERIA_TOKEN` to an **empty value** ignores any saved token and accesses the data anonymously. Use it in CI, containers and on shared machines to state that a run uses no token.
+Setting `QUERIA_TOKEN` to an **empty value** makes the client ignore any saved token and read the data anonymously. This is useful in CI, in containers and on shared machines.
 
 ## Python API
 
@@ -100,7 +100,7 @@ Queria's MCP server runs at `https://mcp.queria.io/hub`; add that URL to your MC
 
 ## Telemetry
 
-To help improve the tool, we collect anonymous usage data (command name, success/failure, version, and target dataset name). File paths and personal information are never sent. The SQL you run is sent only if you say yes when the CLI asks, once, at a terminal (`queria telemetry enable --sql` / `disable --sql` change it later). Opt out of everything with any of the following:
+The CLI sends anonymous usage data: the command name, whether it succeeded, the CLI version and the dataset name. We use it to improve the tool. It never sends file paths or personal information. It sends the SQL you run only if you agree when it asks, which it does once, at a terminal (`queria telemetry enable --sql` / `disable --sql` change it later). To turn all of it off, use any of these:
 
 ```bash
 queria telemetry disable        # saved to the config file
@@ -113,7 +113,7 @@ Details: https://docs.queria.io/telemetry
 ### Keeping your own traffic out of the usage figures
 
 If you work on Queria itself, or on a dataset published to it, set the machine's
-affiliation once and every request it makes says so:
+affiliation once, and every request from it will carry it:
 
 ```bash
 export QUERIA_AFFILIATION=internal   # or `affiliation = "internal"` in the config file
@@ -123,12 +123,12 @@ It travels in the user agent (`queria-cli/0.21.0 (aff=internal)`), so builds,
 CI and a contributor's laptop can be told apart from people using the data.
 Dataset builds are named `queria-build` without anyone setting anything.
 
-This is used for measurement and nothing else. It does not change what a
-request may do, or how it is rate limited.
+We only use this to count usage. It does not change what a request can do or
+its rate limit.
 
 ## Documentation
 
-The documentation is readable from the terminal, so an agent needs no browser:
+You can read the documentation from the terminal, so an agent doesn't need a browser:
 
 ```bash
 queria docs list                     # every page, with the name `docs show` takes
@@ -136,12 +136,12 @@ queria docs show reference/cli       # one page as Markdown
 queria docs show reference/cli --lang ja
 ```
 
-Pages are read from docs.queria.io and cached, so a run that has lost its
-connection still gets the copy it read last.
+Pages come from docs.queria.io and are cached. If you are offline, you get the
+last copy that was read.
 
 The same pages in a browser: https://docs.queria.io/
 
-They are also served in agent-readable form:
+For agents, they are also available as plain text:
 
 - [llms.txt](https://docs.queria.io/llms.txt) — page index / [llms-full.txt](https://docs.queria.io/llms-full.txt) — all pages concatenated
 - Append `.md` to any page path for raw Markdown (e.g. [/reference/cli.md](https://docs.queria.io/reference/cli.md))
