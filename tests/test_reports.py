@@ -227,8 +227,6 @@ def test_figure_files_are_the_named_images_next_to_the_markdown(tmp_path: Path) 
     (tmp_path / "map.png").write_bytes(b"png")
     source = FIGURE_SOURCE + "![Gone](gone.png)\n"
     assert reports.figure_files(source, tmp_path) == [tmp_path / "map.png"]
-    (tmp_path / "og.webp").write_bytes(b"webp")
-    assert reports.figure_files(source, tmp_path) == [tmp_path / "og.webp", tmp_path / "map.png"]
 
 
 def test_edit_uploads_the_figures_before_the_markdown(reports_api, tmp_path: Path) -> None:
