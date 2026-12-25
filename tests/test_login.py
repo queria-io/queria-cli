@@ -239,3 +239,23 @@ def test_refresh_refuses_an_unreadable_expiry(
     with pytest.raises(SystemExit, match="unreadable expiry"):
         main(["auth", "refresh", "--scopes", "accounts:admin", "--no-browser"])
     assert auth.admin_token() == (None, None)
+
+
+def test_login_site_defaults_to_production(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv(login.ENV_LOGIN_URL, raising=False)
+    monkeypatch.delenv("QUERIA_API_URL", raising=False)
+    assert login.login_site() == "https://queria.io"
+
+
+def test_login_site_follows_api_url(monkeypatch: pytest.MonkeyPatch):
+    # A token is only accepted by the deployment that issued it, so the login
+    # has to happen where the API calls go.
+    monkeypatch.delenv(login.ENV_LOGIN_URL, raising=False)
+    monkeypatch.setenv("QUERIA_API_URL", "https://other.example/")
+    assert login.login_site() == "https://other.example"
+
+
+def test_login_url_wins_over_api_url(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv(login.ENV_LOGIN_URL, "https://login.example")
+    monkeypatch.setenv("QUERIA_API_URL", "https://other.example")
+    assert login.login_site() == "https://login.example"

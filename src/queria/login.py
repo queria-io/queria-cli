@@ -16,10 +16,26 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from queria import auth, core
+from queria import api, auth, core
 
 DEFAULT_LOGIN_URL = "https://queria.io"
 ENV_LOGIN_URL = "QUERIA_LOGIN_URL"
+
+
+
+def login_site() -> str:
+    """The site that approves the login.
+
+    ``QUERIA_LOGIN_URL`` wins. Without it, the login follows ``QUERIA_API_URL``,
+    so a CLI pointed at another deployment logs in there: a token issued by one
+    deployment is not accepted by another.
+    """
+    return (
+        os.environ.get(ENV_LOGIN_URL)
+        or os.environ.get(api.ENV_API_URL)
+        or DEFAULT_LOGIN_URL
+    ).rstrip("/")
+
 
 _TIMEOUT_S = 300
 _NAME_MAX = 32
@@ -169,7 +185,7 @@ def run(no_browser: bool = False, scopes: tuple[str, ...] = ()) -> None:
     if not sys.stdin.isatty():
         sys.exit(NOT_INTERACTIVE if not scopes else _not_interactive_refresh(scopes))
 
-    login_url = (os.environ.get(ENV_LOGIN_URL) or DEFAULT_LOGIN_URL).rstrip("/")
+    login_url = login_site()
     name = urllib.parse.quote(_key_name())
     verifier = secrets.token_urlsafe(32)
     query = f"name={name}&code_challenge={_challenge_of(verifier)}" + (f"&scopes={','.join(scopes)}" if scopes else "")
