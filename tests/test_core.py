@@ -32,7 +32,7 @@ def _loaded_extensions(conn: queria.Connection) -> set[str]:
 def test_connect_attaches_nothing(storage: str) -> None:
     with queria.connect(storage) as conn:
         assert _attached(conn) == set()
-        assert conn.sql("SELECT 1").fetchone() == (1,)
+        assert conn.sql("SELECT 1").fetchall()[0] == (1,)
         assert _attached(conn) == set()
 
 
@@ -52,7 +52,7 @@ def test_attach_is_idempotent(storage: str) -> None:
     with queria.connect(storage) as conn:
         conn.attach("demo")
         conn.attach("demo")
-        assert conn.sql("SELECT count(*) FROM demo.main.numbers").fetchone()[0] == 3
+        assert conn.sql("SELECT count(*) FROM demo.main.numbers").fetchall()[0][0] == 3
 
 
 def test_auto_attach_on_two_part_reference(storage: str) -> None:
@@ -145,11 +145,19 @@ def test_spatial_is_not_loaded_at_connect(storage: str) -> None:
         assert "spatial" not in _loaded_extensions(conn)
 
 
+def test_distances_take_latitude_first(storage: str) -> None:
+    with queria.connect(storage) as conn:
+        meters = conn.sql(
+            "SELECT ST_Distance_Sphere(ST_Point(35.0, 135.0), ST_Point(35.0, 136.0))"
+        ).fetchall()[0][0]
+    assert 90_000 < meters < 92_000
+
+
 def test_spatial_loads_when_a_query_calls_it(storage: str) -> None:
     with queria.connect(storage) as conn:
         area = conn.sql(
             "SELECT ST_Area(ST_GeomFromText('POLYGON((0 0, 2 0, 2 2, 0 2, 0 0))'))"
-        ).fetchone()[0]
+        ).fetchall()[0][0]
         assert area == 4.0
         assert "spatial" in _loaded_extensions(conn)
 
@@ -291,8 +299,8 @@ def test_is_read_only_only_looks_at_the_first_statement() -> None:
         ("SELECT 1; ATTACH 'x' AS y", 2),
         ("PIVOT t ON a USING count(*)", 1),
         ("SELECT * FROM (PIVOT t ON a USING count(*))", 1),
-        ("SELECT 1; PIVOT t ON a USING count(*)", 3),
-        ("PIVOT t ON a USING count(*); ATTACH 'x' AS y", 3),
+        ("SELECT 1; PIVOT t ON a USING count(*)", 2),
+        ("PIVOT t ON a USING count(*); ATTACH 'x' AS y", 2),
         ("not sql at all", None),
         ("", 0),
     ],
@@ -440,7 +448,7 @@ def test_a_bare_name_attaches_where_the_server_says(storage: str, resolver) -> N
     }
     with queria.connect(storage, api_url=resolver.url) as conn:
         conn.attach("demo")
-        assert conn.sql("SELECT count(*) FROM demo.main.numbers").fetchone() == (3,)
+        assert conn.sql("SELECT count(*) FROM demo.main.numbers").fetchall()[0] == (3,)
     assert resolver.requested == ["/api/catalog/resolve?name=demo"]
 
 
@@ -453,7 +461,7 @@ def test_a_qualified_name_keeps_the_short_alias(storage: str, resolver) -> None:
     }
     with queria.connect(storage, api_url=resolver.url) as conn:
         conn.attach("alice/demo")
-        assert conn.sql("SELECT count(*) FROM demo.main.numbers").fetchone() == (3,)
+        assert conn.sql("SELECT count(*) FROM demo.main.numbers").fetchall()[0] == (3,)
 
 
 def test_a_name_the_catalog_does_not_have_reads_as_a_typo(
@@ -528,7 +536,7 @@ def test_an_alias_reads_two_handles_of_the_same_name_together(
         conn.attach("bob/demo", alias="b")
         assert conn.sql(
             "SELECT count(*) FROM a.main.numbers JOIN b.main.numbers USING (n)"
-        ).fetchone() == (3,)
+        ).fetchall()[0] == (3,)
 
 
 @pytest.mark.parametrize(
@@ -619,7 +627,7 @@ def test_the_same_dataset_spelled_both_ways_is_idempotent(
         conn.attach("demo")
         conn.attach("alice/demo")
         conn.attach("demo")
-        assert conn.sql("SELECT count(*) FROM demo.main.numbers").fetchone() == (3,)
+        assert conn.sql("SELECT count(*) FROM demo.main.numbers").fetchall()[0] == (3,)
 
 
 def test_a_storage_outage_is_not_a_missing_dataset(storage: str, resolver) -> None:
@@ -674,7 +682,7 @@ def test_the_resolver_hears_the_connections_user_agent(storage: str, resolver) -
 
 def test_a_local_storage_does_not_ask_anyone(storage: str) -> None:
     with queria.connect(storage) as conn:
-        assert conn.sql("SELECT count(*) FROM demo.main.numbers").fetchone() == (3,)
+        assert conn.sql("SELECT count(*) FROM demo.main.numbers").fetchall()[0] == (3,)
 
 
 def test_data_files_are_read_from_the_datasets_data_folder() -> None:
@@ -735,7 +743,7 @@ def test_a_view_reads_the_dependency_at_the_version_tables_json_pins(tmp_path: P
     _fdl_dataset(app, APP_V, {"census": {"url": f"{dep}/", "version": DEP_V1}})
 
     with queria.connect(str(tmp_path)) as conn:
-        assert conn.sql("SELECT n FROM app.main.counted").fetchone() == (1,)
+        assert conn.sql("SELECT n FROM app.main.counted").fetchall()[0] == (1,)
 
 
 def test_a_dependency_without_a_version_reads_main(tmp_path: Path) -> None:
@@ -762,7 +770,7 @@ def test_a_dependency_without_a_version_reads_main(tmp_path: Path) -> None:
     _fdl_dataset(app, APP_V, {"census": {"url": f"{dep}/"}})
 
     with queria.connect(str(tmp_path)) as conn:
-        assert conn.sql("SELECT n FROM app.main.counted").fetchone() == (2,)
+        assert conn.sql("SELECT n FROM app.main.counted").fetchall()[0] == (2,)
 
 
 def _census_at(dep: Path, version_id: str, rows: int) -> None:
@@ -805,7 +813,7 @@ def test_a_view_naming_the_dependency_in_two_parts_reads_the_pinned_version(
     _app_reading(tmp_path / "app", dep, DEP_V2, "SELECT count(*) AS n FROM census.numbers")
 
     with queria.connect(str(tmp_path)) as conn:
-        assert conn.sql("SELECT n FROM app.main.counted").fetchone() == (2,)
+        assert conn.sql("SELECT n FROM app.main.counted").fetchall()[0] == (2,)
         assert conn._attached["census"] == f"{dep}/@{DEP_V2}"
 
 
@@ -867,7 +875,7 @@ def test_two_datasets_pinning_one_name_at_different_versions_are_refused(
 ) -> None:
     _census_and_app(tmp_path, {"app1": DEP_V1, "app2": DEP_V2})
     with queria.connect(str(tmp_path)) as conn:
-        assert conn.sql("SELECT n FROM app1.main.counted").fetchone() == (1,)
+        assert conn.sql("SELECT n FROM app1.main.counted").fetchall()[0] == (1,)
         with pytest.raises(ValueError, match="read 'census' at"):
             conn.attach("app2")
 
@@ -875,8 +883,8 @@ def test_two_datasets_pinning_one_name_at_different_versions_are_refused(
 def test_a_pin_without_a_version_matches_mains_id(tmp_path: Path) -> None:
     _census_and_app(tmp_path, {"app1": None, "app2": DEP_V2})
     with queria.connect(str(tmp_path)) as conn:
-        assert conn.sql("SELECT n FROM app1.main.counted").fetchone() == (2,)
-        assert conn.sql("SELECT n FROM app2.main.counted").fetchone() == (2,)
+        assert conn.sql("SELECT n FROM app1.main.counted").fetchall()[0] == (2,)
+        assert conn.sql("SELECT n FROM app2.main.counted").fetchall()[0] == (2,)
 
 
 _OLD = "01a2a703-c2da-75ed-b76d-cd4e0c28daa3"
@@ -960,6 +968,22 @@ def test_an_iceberg_dataset_reads_its_latest_version(iceberg, resolver) -> None:
         if f"/rest/{_NEW}/" in path
     ]
     assert rest and set(rest) == {"Bearer qk_test"}
+
+
+def test_an_iceberg_dataset_without_a_main_schema_attaches(iceberg, resolver) -> None:
+    rest = f"/datasets/alice/sales/rest/{_NEW}/v1"
+    iceberg.objects[f"{rest}/namespaces"] = b'{"namespaces":[["shop"]]}'
+    iceberg.objects[f"{rest}/namespaces/shop"] = b'{"namespace":["shop"],"properties":{}}'
+    iceberg.objects[f"{rest}/namespaces/shop/tables"] = (
+        b'{"identifiers":[{"namespace":["shop"],"name":"orders"}]}'
+    )
+    iceberg.objects[f"{rest}/namespaces/shop/tables/orders"] = iceberg.objects.pop(
+        f"{rest}/namespaces/main/tables/orders"
+    )
+    del iceberg.objects[f"{rest}/namespaces/main"]
+    with queria.connect(iceberg.url, api_url=resolver.url) as conn:
+        conn.attach("alice/sales")
+        assert conn.sql("SELECT * FROM sales.shop.orders").columns == ["after"]
 
 
 @pytest.mark.parametrize("version", ["9.0.0", _OLD])

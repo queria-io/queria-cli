@@ -13,7 +13,7 @@ uvx queria list          # インストール不要で実行
 pip install queria       # または通常インストール
 ```
 
-Python 3.10+ が必要です。
+Python 3.11+ が必要です。
 
 ## 使い方
 
