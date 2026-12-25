@@ -4,7 +4,7 @@ English | [日本語](https://github.com/queria-io/queria-cli/blob/main/README.j
 
 Query Japanese open data on [Queria](https://data.queria.io) from the terminal and Python.
 
-Queria has data from e-Stat, National Land Numerical Information, EDINET, the Japan Meteorological Agency and other sources. You can also create and manage your own datasets. Datasets are in DuckLake format, and queries run on your machine in DuckDB.
+Queria has data from e-Stat, National Land Numerical Information, EDINET, the Japan Meteorological Agency and other sources. You can also create and manage your own datasets. Datasets are in DuckLake or Iceberg format, and queries run on your machine in DuckDB.
 
 ## Installation
 
