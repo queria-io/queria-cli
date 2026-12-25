@@ -1611,6 +1611,7 @@ def _main(argv: Sequence[str] | None) -> None:
         fail(core.no_such_dataset_message(exc.dataset, _catalog_names(token)))
     except (
         ValueError,
+        catalog.CatalogError,
         core.RateLimitError,
         duckdb.ProgrammingError,
         duckdb.DataError,

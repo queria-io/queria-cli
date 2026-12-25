@@ -988,3 +988,15 @@ def test_an_iceberg_version_that_cannot_be_read_is_named(
     with queria.connect(iceberg.url, api_url=resolver.url) as conn:
         with pytest.raises(ValueError, match=message):
             conn.attach("alice/sales", version=version)
+
+
+def test_sql_prints_what_the_catalog_answered(storage: str, resolver, monkeypatch) -> None:
+    from queria import cli
+
+    resolver.status_for["sales"] = (426, "Upgrade queria to read alice/sales.")
+    monkeypatch.setenv("QUERIA_API_URL", resolver.url)
+    monkeypatch.setattr(
+        "sys.argv", ["queria", "--storage-url", storage, "sql", "SELECT * FROM sales.main.orders"]
+    )
+    with pytest.raises(SystemExit, match="Upgrade queria to read alice/sales"):
+        cli.main()
