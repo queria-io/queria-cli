@@ -748,7 +748,7 @@ def test_sql_out_parquet(
         "--out", str(out),
     )
     assert out.exists()
-    count = duckdb.sql(f"SELECT count(*) FROM '{out}'").fetchone()[0]
+    count = duckdb.sql(f"SELECT count(*) FROM '{out}'").fetchall()[0][0]
     assert count == 3
 
 

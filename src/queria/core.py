@@ -25,7 +25,7 @@ PRO_REQUIRED_MESSAGE = (
     "are free to browse."
 )
 
-MIN_DUCKDB = (1, 5, 2)
+MIN_DUCKDB = (2, 0, 1)
 
 _IDENT_RE = re.compile(r"^[A-Za-z0-9_]+$")
 _AS_RE = re.compile(r"\s+as\s+", re.IGNORECASE)
@@ -39,7 +39,8 @@ _AFFILIATION_RE = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 
 _rejected_affiliations: set[str] = set()
 
-_MISSING_CATALOG_RE = re.compile(r'Catalog "?([A-Za-z0-9_]+)"? does not exist')
+# A name in three parts with an unknown catalog: `schema "<catalog>.<schema>" does not exist`
+_MISSING_CATALOG_RE = re.compile(r'schema "([A-Za-z0-9_]+)\.[^"]*" does not exist')
 _MISSING_SCHEMA_RE = re.compile(r'schema "?([A-Za-z0-9_]+)"? does not exist')
 
 _LAZY_EXTENSIONS = frozenset({"spatial"})
@@ -69,18 +70,6 @@ _parser_lock = threading.Lock()
 _parser: duckdb.DuckDBPyConnection | None = None
 
 
-_EXPANSION_TYPES = frozenset(
-    {duckdb.StatementType.CREATE, duckdb.StatementType.SELECT}
-)
-
-
-def _is_rewritten_single(statements: list[duckdb.Statement]) -> bool:
-    return bool(statements) and all(
-        not statement.query and statement.type in _EXPANSION_TYPES
-        for statement in statements
-    )
-
-
 def statement_count(sql: str) -> int | None:
     """Return how many statements ``sql`` holds, or ``None`` if it won't parse."""
     global _parser
@@ -88,12 +77,9 @@ def statement_count(sql: str) -> int | None:
         with _parser_lock:
             if _parser is None:
                 _parser = duckdb.connect()
-            statements = _parser.extract_statements(sql)
+            return len(_parser.extract_statements(sql))
     except Exception:
         return None
-    if len(statements) > 1 and _is_rewritten_single(statements):
-        return 1
-    return len(statements)
 
 
 _CATALOG_VIEW_RE = re.compile(
@@ -421,17 +407,19 @@ class Connection:
         self, alias: str, spelled: str, root: str, dataset: str, version: str | None
     ) -> None:
         """Attach a dataset published as an Iceberg REST catalog, one per version."""
-        # DuckDB 1.5 ignores the `uri` override that points `rest` at the latest version
         endpoint = f"{root}rest/{self._commit_of(root, dataset, version)}"
         if self._already_attached(alias, endpoint, spelled, dataset):
             return
         self._load("iceberg")
+        # `<dataset>.<table>` reads the schema main, as in a DuckLake catalog. DuckDB
+        # refuses to attach when the default schema is not there
+        listed = _read_json(self._read_text(f"{endpoint}/v1/namespaces"))
+        schemas = listed.get("namespaces") if isinstance(listed, dict) else None
+        default = ", DEFAULT_SCHEMA 'main'" if ["main"] in (schemas or []) else ""
         try:
             self._con.execute(
                 f"ATTACH '{alias}' AS {alias} (TYPE iceberg, ENDPOINT '{_quote(endpoint)}', "
-                "AUTHORIZATION_TYPE 'none', ACCESS_DELEGATION_MODE 'none', "
-                # DuckDB 1.5 cannot read a schema named main without this
-                "DEFAULT_SCHEMA 'main')"
+                f"AUTHORIZATION_TYPE 'none', ACCESS_DELEGATION_MODE 'none'{default})"
             )
         except duckdb.Error as exc:
             _raise_if_rate_limited(exc)
@@ -467,6 +455,10 @@ class Connection:
     def _load(self, extension: str) -> None:
         if extension not in self._extensions:
             self._con.execute(f"INSTALL {extension}; LOAD {extension};")
+            if extension == "spatial":
+                # DuckDB 2.0 refuses ST_Distance_Sphere and the like until the axis
+                # order is set. Latitude first is what DuckDB 1.5 did
+                self._con.execute("SET GLOBAL geometry_always_xy = false")
             self._extensions.add(extension)
 
     def _attach_dependency(self, alias: str, url: str, version: str | None) -> None:

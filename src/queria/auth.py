@@ -6,13 +6,9 @@ import json
 import os
 import re
 import secrets
+import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
-
-try:
-    import tomllib
-except ModuleNotFoundError:
-    import tomli as tomllib  # type: ignore[no-redef]
 
 ENV_VAR = "QUERIA_TOKEN"
 

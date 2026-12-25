@@ -5,14 +5,9 @@ from __future__ import annotations
 import json
 import os
 import shlex
-import sys
+import tomllib
 from pathlib import Path
 from urllib.parse import urlparse
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:  # pragma: no cover
-    import tomli as tomllib
 
 HELPER = "queria auth fdl-credential"
 

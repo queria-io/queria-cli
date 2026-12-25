@@ -14,7 +14,7 @@ def test_production_auto_attach_query() -> None:
         count = conn.sql(
             "SELECT count(*) FROM calendar.calendar.day "
             "WHERE date BETWEEN DATE '2026-01-01' AND DATE '2026-01-31'"
-        ).fetchone()[0]
+        ).fetchall()[0][0]
     assert count == 31
 
 

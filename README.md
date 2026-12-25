@@ -13,7 +13,7 @@ uvx queria list          # run without installing
 pip install queria       # or install normally
 ```
 
-Requires Python 3.10+.
+Requires Python 3.11+.
 
 ## Usage
 
