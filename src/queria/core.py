@@ -1,4 +1,4 @@
-"""Core connection helpers for Queria's public DuckLake catalogs."""
+"""Core connection helpers for Queria's public catalogs (DuckLake and Iceberg)."""
 
 from __future__ import annotations
 
@@ -118,6 +118,9 @@ def reads_catalog_views(sql: str) -> bool:
 
 _METADATA_NAMES = ("/metadata.db", "/ducklake.duckdb")
 _METADATA = "metadata.db"
+_REST_RE = re.compile(r"^(.+/datasets/[^/?]+/[^/?]+)/rest$")
+_VERSION_LIST = "datapackage.json"
+_NUMBER_RE = re.compile(r"^\d+\.\d+\.\d+$")
 
 
 def _data_path(catalog_url: str) -> str:
@@ -311,14 +314,14 @@ def _check_duckdb_version() -> None:
     if tuple(parts) < MIN_DUCKDB:
         want = ".".join(str(n) for n in MIN_DUCKDB)
         raise RuntimeError(
-            f"duckdb >= {want} is required to read Queria's DuckLake catalogs "
+            f"duckdb >= {want} is required to read Queria's catalogs "
             f"(found {duckdb.__version__}). Upgrade with: "
             f"pip install 'duckdb>={want}'"
         )
 
 
 class Connection:
-    """Read-only connection to Queria's public DuckLake catalogs."""
+    """Read-only connection to Queria's public catalogs."""
 
     def __init__(
         self,
@@ -366,19 +369,15 @@ class Connection:
         resolved = catalog_url is not None
         if catalog_url is None:
             catalog_url = f"{self.storage}/{name}/{_METADATA}"
+        rest = _REST_RE.match(catalog_url)
+        if rest is not None:
+            self._attach_iceberg(alias, spelled, f"{rest.group(1)}/", dataset, version)
+            return
         data_path = _data_path(catalog_url)
         root = _fdl_root(catalog_url)
         if version is not None:
             catalog_url = catalog_url_at(catalog_url, version)
-        attached_url = self._urls.get(alias)
-        if attached_url is not None:
-            if attached_url != catalog_url:
-                raise ValueError(
-                    f"{alias!r} is already attached, from "
-                    f"{self._attached[alias]!r}. Give one of them another "
-                    f"name: --datasets '{spelled} as <alias>' "
-                    f"(attach({dataset!r}, alias=...) in Python)."
-                )
+        if self._already_attached(alias, catalog_url, spelled, dataset):
             return
         if version is not None and not catalog_url.startswith(("http://", "https://")):
             raise ValueError(
@@ -398,12 +397,77 @@ class Connection:
             if not resolved:
                 self._raise_if_missing(name, exc)
             if version is not None:
-                self._raise_if_no_version(spelled, dataset, version, catalog_url, exc)
+                self._raise_if_no_version(dataset, version, catalog_url, exc)
             raise
         self._attached[alias] = spelled
         self._urls[alias] = catalog_url
         if root is not None:
             self._roots[alias] = (root, version_id)
+
+    def _already_attached(
+        self, alias: str, catalog_url: str, spelled: str, dataset: str
+    ) -> bool:
+        attached_url = self._urls.get(alias)
+        if attached_url is None or attached_url == catalog_url:
+            return attached_url is not None
+        raise ValueError(
+            f"{alias!r} is already attached, from "
+            f"{self._attached[alias]!r}. Give one of them another "
+            f"name: --datasets '{spelled} as <alias>' "
+            f"(attach({dataset!r}, alias=...) in Python)."
+        )
+
+    def _attach_iceberg(
+        self, alias: str, spelled: str, root: str, dataset: str, version: str | None
+    ) -> None:
+        """Attach a dataset published as an Iceberg REST catalog, one per version."""
+        # DuckDB 1.5 ignores the `uri` override that points `rest` at the latest version
+        endpoint = f"{root}rest/{self._commit_of(root, dataset, version)}"
+        if self._already_attached(alias, endpoint, spelled, dataset):
+            return
+        self._load("iceberg")
+        try:
+            self._con.execute(
+                f"ATTACH '{alias}' AS {alias} (TYPE iceberg, ENDPOINT '{_quote(endpoint)}', "
+                "AUTHORIZATION_TYPE 'none', ACCESS_DELEGATION_MODE 'none', "
+                # DuckDB 1.5 cannot read a schema named main without this
+                "DEFAULT_SCHEMA 'main')"
+            )
+        except duckdb.Error as exc:
+            _raise_if_rate_limited(exc)
+            raise
+        self._attached[alias] = spelled
+        self._urls[alias] = endpoint
+
+    def _commit_of(self, root: str, dataset: str, version: str | None) -> str:
+        """The commit ID of a version (its number or commit ID), or of the latest one."""
+        if version is not None:
+            _validate_version(version)
+        published = _read_json(self._read_text(f"{root}{_VERSION_LIST}"))
+        entries = published.get("resources") if isinstance(published, dict) else None
+        releases = [
+            entry
+            for entry in (entries if isinstance(entries, list) else [])
+            if isinstance(entry, dict)
+            and _NUMBER_RE.match(str(entry.get("fdl:version")))
+            and _VERSION_ID_RE.match(str(entry.get("fdl:commit")))
+        ]
+        if version is None:
+            readable = [r for r in releases if not r.get("fdl:withdrawn")]
+            if not readable:
+                raise NoSuchDatasetError(dataset, f"{dataset} has no published version.")
+            return max(readable, key=_version_number)["fdl:commit"]
+        for release in releases:
+            if version in (release["fdl:version"], release["fdl:commit"]):
+                if release.get("fdl:withdrawn") or release.get("fdl:expired"):
+                    raise ValueError(f"{dataset}@{version} is past retention or withdrawn.")
+                return release["fdl:commit"]
+        raise ValueError(_no_version_message(dataset, version))
+
+    def _load(self, extension: str) -> None:
+        if extension not in self._extensions:
+            self._con.execute(f"INSTALL {extension}; LOAD {extension};")
+            self._extensions.add(extension)
 
     def _attach_dependency(self, alias: str, url: str, version: str | None) -> None:
         root = url if url.endswith("/") else f"{url}/"
@@ -574,16 +638,13 @@ class Connection:
         return url
 
     def _raise_if_no_version(
-        self, spelled: str, dataset: str, version: str, url: str, exc: duckdb.Error
+        self, dataset: str, version: str, url: str, exc: duckdb.Error
     ) -> None:
         if not url.startswith(("http://", "https://")):
             return
         exists = _http_exists(url, user_agent=self._user_agent, token=self._token)
         if exists is False:
-            raise ValueError(
-                f"{dataset!r} has no version or tag {version!r} ({spelled}). "
-                f"`queria dataset versions {dataset}` lists its versions."
-            ) from exc
+            raise ValueError(_no_version_message(dataset, version)) from exc
 
     def _raise_if_missing(self, dataset: str, exc: duckdb.Error) -> None:
         exists = _dataset_exists(
@@ -638,8 +699,7 @@ class Connection:
         name = m.group(1)
         if name not in _LAZY_EXTENSIONS or name in self._extensions:
             return False
-        self._con.execute(f"INSTALL {name}; LOAD {name};")
-        self._extensions.add(name)
+        self._load(name)
         return True
 
     def _attach_missing(self, exc: duckdb.Error) -> None:
@@ -711,6 +771,17 @@ def _fdl_root(catalog_url: str) -> str | None:
         if base.endswith(suffix):
             return base[: -len(suffix)] + "/"
     return None
+
+
+def _version_number(release: dict[str, str]) -> tuple[int, ...]:
+    return tuple(int(part) for part in release["fdl:version"].split("."))
+
+
+def _no_version_message(dataset: str, version: str) -> str:
+    return (
+        f"{dataset!r} has no version or tag {version!r} ({dataset}@{version}). "
+        f"`queria dataset versions {dataset}` lists its versions."
+    )
 
 
 def _pin_text(entry: dict[str, str]) -> str:

@@ -877,3 +877,126 @@ def test_a_pin_without_a_version_matches_mains_id(tmp_path: Path) -> None:
     with queria.connect(str(tmp_path)) as conn:
         assert conn.sql("SELECT n FROM app1.main.counted").fetchone() == (2,)
         assert conn.sql("SELECT n FROM app2.main.counted").fetchone() == (2,)
+
+
+_OLD = "01a2a703-c2da-75ed-b76d-cd4e0c28daa3"
+_NEW = "01a2aade-ae1b-752f-b8ac-6e316a45d507"
+_GONE = "01a2a052-fb19-76f1-a16c-c4933924bed5"
+
+
+def _release(version: str, commit: str, **marks: str) -> dict:
+    return {"name": version, "fdl:version": version, "fdl:commit": commit, **marks}
+
+
+def _iceberg_table(url: str, column: str) -> dict:
+    return {
+        "metadata-location": f"{url}/metadata/v1.metadata.json",
+        "metadata": {
+            "format-version": 2,
+            "table-uuid": "934c8b90-bc48-5460-8c5e-a5a431f81880",
+            "location": url,
+            "last-sequence-number": 0,
+            "last-updated-ms": 0,
+            "last-column-id": 1,
+            "schemas": [
+                {
+                    "schema-id": 0,
+                    "type": "struct",
+                    "fields": [{"id": 1, "name": column, "required": False, "type": "string"}],
+                }
+            ],
+            "current-schema-id": 0,
+            "partition-specs": [{"spec-id": 0, "fields": []}],
+            "default-spec-id": 0,
+            "last-partition-id": 999,
+            "sort-orders": [{"order-id": 0, "fields": []}],
+            "default-sort-order-id": 0,
+            "snapshots": [],
+        },
+        "config": {},
+    }
+
+
+@pytest.fixture
+def iceberg(gateway, resolver):
+    """alice/sales as an Iceberg REST catalog: 9.0.0 is older than 10.0.0."""
+    path = "/datasets/alice/sales"
+    listed = {
+        "resources": [
+            _release("10.0.0", _NEW),
+            _release("9.0.0", _OLD),
+            _release("11.0.0", _GONE, **{"fdl:withdrawn": "2026-12-25T00:00:00Z"}),
+        ]
+    }
+    gateway.objects[f"{path}/datapackage.json"] = json.dumps(listed).encode()
+    for commit, column in ((_OLD, "before"), (_NEW, "after")):
+        rest = f"{path}/rest/{commit}/v1"
+        gateway.objects[f"{rest}/config?warehouse=sales"] = b'{"defaults":{},"overrides":{}}'
+        gateway.objects[f"{rest}/config?warehouse=old"] = b'{"defaults":{},"overrides":{}}'
+        gateway.objects[f"{rest}/namespaces"] = b'{"namespaces":[["main"]]}'
+        gateway.objects[f"{rest}/namespaces/main"] = b'{"namespace":["main"],"properties":{}}'
+        gateway.objects[f"{rest}/namespaces/main/tables"] = (
+            b'{"identifiers":[{"namespace":["main"],"name":"orders"}]}'
+        )
+        gateway.objects[f"{rest}/namespaces/main/tables/orders"] = json.dumps(
+            _iceberg_table(f"{gateway.url}{path}/catalog/{commit}/main.orders", column)
+        ).encode()
+    resolver.rows["alice/sales"] = {
+        "handle": "alice",
+        "name": "sales",
+        "catalog_url": f"{gateway.url}{path}/rest",
+    }
+    return gateway
+
+
+def test_an_iceberg_dataset_reads_its_latest_version(iceberg, resolver) -> None:
+    with queria.connect(iceberg.url, api_url=resolver.url, token="qk_test") as conn:
+        conn.attach("alice/sales")
+        assert conn.sql("SELECT * FROM sales.main.orders").columns == ["after"]
+        assert conn.sql("SELECT * FROM sales.orders").columns == ["after"]
+    rest = [
+        headers.get("Authorization")
+        for path, headers in zip(iceberg.requested, iceberg.headers_seen, strict=True)
+        if f"/rest/{_NEW}/" in path
+    ]
+    assert rest and set(rest) == {"Bearer qk_test"}
+
+
+@pytest.mark.parametrize("version", ["9.0.0", _OLD])
+def test_an_iceberg_dataset_reads_a_version_next_to_the_latest(
+    iceberg, resolver, version: str
+) -> None:
+    with queria.connect(iceberg.url, api_url=resolver.url) as conn:
+        conn.attach("alice/sales")
+        conn.attach("alice/sales", alias="old", version=version)
+        assert conn.sql("SELECT * FROM old.main.orders").columns == ["before"]
+        with pytest.raises(ValueError, match="already attached"):
+            conn.attach("alice/sales", version=version)
+
+
+@pytest.mark.parametrize(
+    ("version", "message"),
+    [
+        ("1.2.3", "no version or tag '1.2.3'"),
+        ("11.0.0", "past retention or withdrawn"),
+        ("", "invalid version"),
+    ],
+)
+def test_an_iceberg_version_that_cannot_be_read_is_named(
+    iceberg, resolver, version: str, message: str
+) -> None:
+    with queria.connect(iceberg.url, api_url=resolver.url) as conn:
+        with pytest.raises(ValueError, match=message):
+            conn.attach("alice/sales", version=version)
+
+
+def test_sql_prints_what_the_catalog_answered(storage: str, resolver, monkeypatch) -> None:
+    from queria import cli
+
+    resolver.status_for["sales"] = (426, "Upgrade queria to read alice/sales.")
+    monkeypatch.setenv("QUERIA_API_URL", resolver.url)
+    monkeypatch.setattr(
+        "sys.argv", ["queria", "--storage-url", storage, "sql", "SELECT * FROM sales.main.orders"]
+    )
+    with pytest.raises(SystemExit, match="Upgrade queria to read alice/sales"):
+        cli.main()

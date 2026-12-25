@@ -4,7 +4,7 @@
 
 Query Japanese open data on [Queria](https://data.queria.io) from the terminal and Python.
 
-[Queria](https://data.queria.io) が公開する日本のオープンデータ（e-Stat、国土数値情報、EDINET、気象庁ほか）のクライアントです。ターミナルと Python から探索でき、自分のデータセットを作成・管理することもできます。データは DuckLake 形式で公開されており、計算はすべて手元の DuckDB で行われます。
+[Queria](https://data.queria.io) が公開する日本のオープンデータ（e-Stat、国土数値情報、EDINET、気象庁ほか）のクライアントです。ターミナルと Python から探索でき、自分のデータセットを作成・管理することもできます。データは DuckLake 形式か Iceberg 形式で公開されており、計算はすべて手元の DuckDB で行われます。
 
 ## インストール
 
