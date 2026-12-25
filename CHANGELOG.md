@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.72.1 (2026-12-25)
+
+### Bug Fixes
+
+- **login**: Log in at the deployment QUERIA_API_URL points to
+  ([`653d010`](https://github.com/queria-io/queria-cli/commit/653d0108c54649a754070461c6bd99fd741a6dc2))
+
+
 ## v0.72.0 (2026-12-25)
 
 ### Bug Fixes
