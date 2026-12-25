@@ -16,6 +16,7 @@ _TIMEOUT_SECONDS = 10.0
 
 KINDS = (
     "dataset_request",
+    "data_issue",
     "docs_issue",
     "cli_issue",
     "other",
