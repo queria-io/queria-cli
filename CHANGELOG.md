@@ -2,6 +2,37 @@
 
 <!-- version list -->
 
+## v0.72.0 (2026-12-25)
+
+### Bug Fixes
+
+- Print the catalog's error from queria sql instead of a traceback
+  ([`0b3a7f0`](https://github.com/queria-io/queria-cli/commit/0b3a7f001e9048f83be2063dfa33ed27a7d1c6ef))
+
+### Chores
+
+- **deps**: Bump the minor-and-patch group across 1 directory with 3 updates
+  ([`f834e4e`](https://github.com/queria-io/queria-cli/commit/f834e4e7863098cabee7bfb11ce7e9a8a395edc7))
+
+### Documentation
+
+- Rewrite the English README in plain wording
+  ([`d7b867c`](https://github.com/queria-io/queria-cli/commit/d7b867ce169dc3e670ae30c2c3c94db754b53ce8))
+
+### Features
+
+- Read datasets published as Iceberg REST catalogs
+  ([`10400e3`](https://github.com/queria-io/queria-cli/commit/10400e3d6caef976842ab20a202858aeb584dc72))
+
+- Remove the dataset issue, star, follow, report comment and chat commands
+  ([`db314af`](https://github.com/queria-io/queria-cli/commit/db314af6df2c420d288a860b3c5545d78337ea16))
+
+### Refactoring
+
+- **report**: Stop uploading og.webp next to the Markdown
+  ([`0ef6dbe`](https://github.com/queria-io/queria-cli/commit/0ef6dbe16d5b522c21ff1b3dbaab4991c3868362))
+
+
 ## v0.71.0 (2026-12-18)
 
 ### Features
