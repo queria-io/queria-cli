@@ -247,45 +247,6 @@ def test_dashboard_view_prints_the_revision_edit_takes(
     assert "revision: 3" in capsys.readouterr().err
 
 
-def test_dataset_issue_create_and_close(queria_io) -> None:
-    _main(["dataset", "issue", "create", "acme/roads", "--title", "Old rows", "--body", "2020"])
-    assert queria_io.calls[-1] == (
-        "POST",
-        "/api/datasets/acme/roads/issues",
-        {"title": "Old rows", "body": "2020"},
-    )
-    _main(["dataset", "issue", "comment", "acme/roads", "#2", "--body", "Still old"])
-    assert queria_io.calls[-1] == (
-        "POST",
-        "/api/datasets/acme/roads/issues/2/comments",
-        {"body": "Still old"},
-    )
-    _main(["dataset", "issue", "close", "acme/roads", "2", "--reason", "not_planned"])
-    assert queria_io.calls[-1] == (
-        "PATCH",
-        "/api/datasets/acme/roads/issues/2",
-        {"state": "closed", "reason": "not_planned"},
-    )
-    _main(["dataset", "issue", "reopen", "acme/roads", "2"])
-    assert queria_io.calls[-1] == ("PATCH", "/api/datasets/acme/roads/issues/2", {"state": "open"})
-
-
-def test_dataset_issue_list_asks_for_the_state(queria_io) -> None:
-    _main(["dataset", "issue", "list", "acme/roads", "--state", "closed"])
-    assert queria_io.calls[-1][:2] == ("GET", "/api/datasets/acme/roads/issues?state=closed&page=1")
-
-
-def test_dataset_issue_list_follows_the_pages(queria_io, capsys: pytest.CaptureFixture[str]) -> None:
-    base = "/api/datasets/acme/roads/issues?state=open"
-    REPLIES[f"{base}&page=1"] = {"issues": [{"number": 2}], "open": 2}
-    REPLIES[f"{base}&page=2"] = {"issues": [{"number": 1}], "open": 2}
-    try:
-        _main(["dataset", "issue", "list", "acme/roads", "--format", "json"])
-    finally:
-        del REPLIES[f"{base}&page=1"], REPLIES[f"{base}&page=2"]
-    assert [c[1] for c in queria_io.calls[-2:]] == [f"{base}&page=1", f"{base}&page=2"]
-
-
 def test_dataset_versions_reads_the_history(queria_io) -> None:
     _main(["dataset", "versions", "acme/roads"])
     assert queria_io.calls[-1][:2] == ("GET", "/api/datasets/acme/roads/versions")

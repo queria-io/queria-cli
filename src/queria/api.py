@@ -11,7 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
-from typing import Any, Iterator
+from typing import Any
 
 from queria import core
 
@@ -24,7 +24,6 @@ NAME_RE = re.compile(r"^[a-z][a-z0-9_]{1,62}$")
 
 _TIMEOUT_S = 60
 
-_STREAM_TIMEOUT_S = 300
 
 TRANSIENT_ATTEMPTS = 4
 
@@ -159,8 +158,6 @@ class Client:
         path: str,
         body: dict[str, Any] | bytes | None,
         extra: dict[str, str],
-        *,
-        accept: str,
     ) -> urllib.request.Request:
         raw = isinstance(body, bytes)
         data = body if raw else json.dumps(body).encode() if body is not None else None
@@ -170,7 +167,7 @@ class Client:
             headers={
                 **extra,
                 "Content-Type": "application/octet-stream" if raw else "application/json",
-                "Accept": accept,
+                "Accept": "application/json",
                 "User-Agent": core.user_agent_for("queria-cli"),
                 **({"Authorization": f"Bearer {self.token}"} if self.token else {}),
             },
@@ -184,7 +181,7 @@ class Client:
         body: dict[str, Any] | bytes | None,
         extra: dict[str, str],
     ) -> Any:
-        request = self._build(method, path, body, extra, accept="application/json")
+        request = self._build(method, path, body, extra)
         try:
             with core.open_api(request, timeout=_TIMEOUT_S) as response:
                 status = response.status
@@ -303,60 +300,12 @@ class Client:
                 return reports
             params = {**params, "cursor": cursor}
 
-
-    def list_stars(self) -> list[dict[str, Any]]:
-        return self._request("GET", "/api/stars").get("stars", [])
-
-    def set_star(self, kind: str, ref: str, starred: bool) -> dict[str, Any]:
-        """Star or unstar."""
-        return self._request(
-            "PUT", "/api/stars", {"type": kind, "ref": ref, "starred": starred}
-        )
-
-    def list_following(self) -> list[dict[str, Any]]:
-        return self._request("GET", "/api/follows").get("following", [])
-
-    def set_follow(self, handle: str, following: bool) -> dict[str, Any]:
-        return self._request("PUT" if following else "DELETE", f"/api/follows/{handle}")
-
-    def list_comments(self, handle: str, slug: str) -> list[dict[str, Any]]:
-        return self._request("GET", f"/api/reports/{handle}/{slug}/comments").get(
-            "comments", []
-        )
-
-    def delete_comment(self, comment_id: str) -> None:
-        self._request("DELETE", f"/api/comments/{urllib.parse.quote(comment_id, safe='')}")
-
     def features(self) -> dict[str, Any]:
         return self._request("GET", "/api/user/features")
 
     def request(self, method: str, path: str, body: Any = None) -> Any:
         """Any endpoint, for `queria api`."""
         return self._request(method, path, body)
-
-    def stream(self, path: str, body: dict[str, Any]) -> Iterator[dict[str, Any]]:
-        """POST, then yield each server-sent event (`data: {...}`) as it arrives."""
-        try:
-            extra = core.extra_headers()
-        except ValueError as exc:
-            raise ApiError(str(exc)) from exc
-        request = self._build("POST", path, body, extra, accept="text/event-stream")
-        try:
-            response = core.open_api(request, timeout=_STREAM_TIMEOUT_S)
-        except urllib.error.HTTPError as exc:
-            raise _from_http_error(exc, "POST", path) from exc
-        except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException) as exc:
-            raise ApiError(f"could not reach {self.url} ({exc})") from exc
-        try:
-            with response:
-                for raw in response:
-                    line = raw.decode("utf-8").rstrip("\r\n")
-                    if line.startswith("data: "):
-                        yield json.loads(line[len("data: ") :])
-        except (TimeoutError, ConnectionError, http.client.HTTPException) as exc:
-            raise ApiError(f"the answer from {self.url} was cut off ({exc})") from exc
-        except json.JSONDecodeError as exc:
-            raise ApiError(f"{path}: the server sent an event that is not JSON") from exc
 
     def delete_report(self, handle: str, slug: str) -> None:
         self._request("DELETE", f"/api/reports/{handle}/{slug}")

@@ -176,10 +176,6 @@ _HANDLERS = {
 
 
 def run(args: argparse.Namespace) -> int:
-    if args.report_command == "comment":
-        from queria import social
-
-        return social.run(args)
     if args.report_command in ("share", "transfer"):
         from queria import sharing
 
@@ -252,7 +248,3 @@ def add_parser(sub: Any) -> None:
     from queria import sharing
 
     sharing.add_parsers(report_sub, "report")
-
-    from queria import social
-
-    social.add_comment_parser(report_sub)

@@ -24,7 +24,6 @@ from queria import (
     api,
     auth,
     catalog,
-    chat,
     core,
     dataset_clone,
     dataset_versions,
@@ -32,7 +31,6 @@ from queria import (
     feedback,
     reports,
     skills,
-    social,
     status,
     telemetry,
     views,
@@ -452,9 +450,6 @@ def _add_dataset_parser(sub: Any) -> None:
     _add_output_args(p_list)
     _add_dataset_write_parsers(dataset_sub)
     dataset_versions.add_parsers(dataset_sub)
-    from queria import dataset_issues
-
-    dataset_issues.add_parsers(dataset_sub)
     dataset_clone.add_parser(dataset_sub)
     from queria import sharing
 
@@ -730,9 +725,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     _add_dataset_parser(sub)
     reports.add_parser(sub)
-    chat.add_parser(sub)
     views.add_parsers(sub)
-    social.add_parser(sub)
     _add_platform_parsers(sub)
 
     p_docs = sub.add_parser(
@@ -1526,10 +1519,6 @@ def _main(argv: Sequence[str] | None) -> None:
             from queria import dataset_versions
 
             raise SystemExit(dataset_versions.run(args))
-        if args.dataset_command == "issue":
-            from queria import dataset_issues
-
-            raise SystemExit(dataset_issues.run(args))
         if args.dataset_command in ("share", "transfer"):
             from queria import sharing
 
@@ -1549,16 +1538,10 @@ def _main(argv: Sequence[str] | None) -> None:
     if args.command == "report":
         raise SystemExit(reports.run(args))
 
-    if args.command == "chat":
-        raise SystemExit(chat.run(args))
-
     if args.command == "dashboard":
         from queria import views
 
         raise SystemExit(views.run(args))
-
-    if args.command in social.COMMANDS:
-        raise SystemExit(social.run(args))
 
     token, _ = auth.resolve_token(args.token)
 
