@@ -254,9 +254,8 @@ def _emit_rows(
 def _readable_column(name: str, type_name: str) -> str | None:
     """A text form for a column type Python cannot print as is, or None."""
     quoted = '"' + name.replace('"', '""') + '"'
-    if type_name.startswith("GEOMETRY"):
-        return f"ST_AsText({quoted}) AS {quoted}"
-    if type_name == "TIMESTAMP WITH TIME ZONE":
+    # GEOMETRY, GEOMETRY('OGC:CRS84') and lists of them; a geometry casts to its WKT.
+    if type_name.startswith("GEOMETRY") or type_name == "TIMESTAMP WITH TIME ZONE":
         return f"CAST({quoted} AS VARCHAR) AS {quoted}"
     return None
 

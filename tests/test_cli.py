@@ -1225,3 +1225,8 @@ def test_sql_prints_geometries_as_wkt_and_zoned_times_as_text(
     # The text is in the session's time zone, which follows the machine.
     shown = dt.datetime.fromisoformat(time_text + ":00")
     assert shown == dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
+
+
+def test_a_list_of_geometries_is_printed_as_wkt() -> None:
+    rel = duckdb.connect().sql("SELECT 'POINT(1 2)'::GEOMETRY AS g, ['POINT(1 2)'::GEOMETRY] AS list")
+    assert cli._readable(rel).fetchall() == [("POINT (1 2)", "['POINT (1 2)']")]
