@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.73.1 (2026-12-26)
+
+### Bug Fixes
+
+- Print the right column when names differ only in case, and stop queries at the timeout
+  ([#51](https://github.com/queria-io/queria-cli/pull/51),
+  [`6d10bd6`](https://github.com/queria-io/queria-cli/commit/6d10bd61781afbd6a204e8092f277fceb1539518))
+
+
 ## v0.73.0 (2026-12-25)
 
 
