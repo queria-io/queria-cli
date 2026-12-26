@@ -44,6 +44,47 @@ fdl commit .fdl/work.sqlite --assets build/assets -m "Build" && fdl push .fdl/wo
 
 手順の全体は[データを公開する](https://docs.queria.io/publish)を参照してください。
 
+### 識別子を点検する
+
+コードの列に識別子（`entity: jp.city`）を付けると、ほかの人が自分のテーブルと結合できます。`queria dataset lint` は、識別子の無いコードの列を一覧にします。
+
+```bash
+queria dataset lint                              # ここにある *.tabledoc.yml を読む
+queria dataset lint --ducklake .fdl/work.sqlite  # 値の形も調べる
+```
+
+コードの名前と形は [queria-io/vocabulary](https://github.com/queria-io/vocabulary) から読みます。独自のルールは、`tabledoc.yml` の隣の `queria-lint.yml` に書きます。
+
+```yaml
+rules:
+  - columns: [mcd, "*_mcd"]
+    entity: jp.city
+    pattern: "[0-9]{5}"
+ignore:
+  - accidents.prefecture_code   # 警察の番号は都道府県コードと違う
+```
+
+`columns` は列の名前、`titles` は列の題の末尾です。独自のルールを先に当てます。データセットを Queria に公開するときは、語彙にある識別子のほかに、アカウント独自の識別子を `<アカウント名>.<名前>`（アカウント名が `acme` なら `acme.customer`）の形で使えます。`--strict` を付けると、見つかったときに終了コード 1 で終わります。
+
+同じ意味とルールをアカウントのどのリポジトリでも使うには、`entities.yml` に 1 回だけ書きます。書き方は [entities/jp.yml](https://github.com/queria-io/vocabulary/blob/main/entities/jp.yml) と同じで、列の名前を書く `columns` が加わります。
+
+```yaml
+- name: acme.customer
+  title: { ja: 顧客, en: Customer }
+  aliases: [顧客番号]
+  columns: [customer_id, "*_customer_id"]
+  forms:
+    - pattern: "C[0-9]{6}"
+- name: jp.city        # 共通の語彙の識別子に書けるのは columns だけ
+  columns: [mcd]
+```
+
+```bash
+queria vocabulary push   # データセット acme/vocabulary として公開する。初めて作るときは非公開
+```
+
+各リポジトリの `queria-lint.yml` には `vocabulary: acme` と書きます。`queria-lint.yml` にあるルールは、これより先に使います。
+
 ## API トークン
 
 トークンなしでも使えますが、レートリミットがあります。ブラウザでログインするとトークン（有効期限 90 日）が発行され、上限が上がります:
