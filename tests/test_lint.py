@@ -80,14 +80,16 @@ def test_own_rules_come_first_and_ignore(rules: lint.Rules, tmp_path: Path) -> N
     path.write_text(
         "rules:\n  - columns: [school_code]\n    entity: city\n"
         "  - columns: [customer_id]\n    entity: shop.customer\n"
+        "  - columns: [item_id]\n    entity: item\n"
         "ignore: [t.postal_*]\n",
         encoding="utf-8",
     )
     own = lint.with_own_rules(rules, path)
-    columns = [{"name": n} for n in ("school_code", "customer_id", "postal_code")]
+    columns = [{"name": n} for n in ("school_code", "customer_id", "item_id", "postal_code")]
     findings = list(lint.lint_table(own, "t", columns))
-    assert [f[3] for f in findings] == ["jp.city", "shop.customer"]
-    assert "refuses it" in findings[1][4]
+    assert [f[3] for f in findings] == ["jp.city", "shop.customer", "item"]
+    # Only a name that Queria would refuse gets the note.
+    assert ["<your handle>" in f[4] for f in findings] == [False, False, True]
 
 
 @pytest.mark.parametrize(

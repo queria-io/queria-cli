@@ -64,7 +64,7 @@ ignore:
   - accidents.prefecture_code   # the police number prefectures differently
 ```
 
-`columns` are column names and `titles` are the ends of column titles. Your rules are tried first. Publishing to Queria accepts only the entities of the vocabulary. With `--strict`, the command exits with 1 when it finds something.
+`columns` are column names and `titles` are the ends of column titles. Your rules are tried first. Besides the entities of the vocabulary, a dataset can publish entities of its own account, named `<handle>.<name>` (`acme.customer` for the handle `acme`). With `--strict`, the command exits with 1 when it finds something.
 
 ## API token
 

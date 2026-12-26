@@ -32,6 +32,9 @@ _TIMEOUT_S = 30
 _BRACKETS = re.compile(r"[（(][^（）()]*[）)]")
 # English labels such as "postal code" do not say which country's code they are.
 _CODE_LABEL = re.compile(r"[^\x00-\x7f].*(コード|番号|ID)$")
+# `<handle>.<name>`: an account's own entity, which its datasets can publish. A handle of
+# two letters cannot have one: the vocabulary uses those for countries.
+_OWN_ENTITY = re.compile(r"[a-z][a-z0-9-]{2,62}\.[a-z][a-z0-9_]{0,62}")
 
 
 class LintError(RuntimeError):
@@ -210,13 +213,14 @@ def lint_table(rules: Rules, table: str, columns: list[dict[str, Any]]) -> Itera
             yield table, name, "different entity", rule.entity, f"the description has {entity}"
         # Another column with the entity already joins the table.
         elif rule and not entity and rule.entity not in marked:
-            note = ". Publishing to Queria refuses it: not in the vocabulary"
+            refused = rule.entity in rules.own and not _OWN_ENTITY.fullmatch(rule.entity)
+            note = ". To publish it to Queria, name it `<your handle>.<name>`" if refused else ""
             yield (
                 table,
                 name,
                 "no entity",
                 rule.entity,
-                f"add `entity: {rule.entity}`{note if rule.entity in rules.own else ''}",
+                f"add `entity: {rule.entity}`{note}",
             )
 
 
