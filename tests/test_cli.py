@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import duckdb
@@ -1175,6 +1176,23 @@ def test_sql_stops_at_the_timeout(storage: str) -> None:
         )
 
 
+def test_a_timeout_that_passes_before_the_query_starts_still_stops_it() -> None:
+    class SlowToAttach:
+        con = duckdb.connect()
+
+        def sql(self, query: str) -> duckdb.DuckDBPyRelation:
+            time.sleep(0.3)
+            return self.con.sql(query)
+
+        def interrupt(self) -> None:
+            self.con.interrupt()
+
+    # Ends after some seconds when nothing stops it.
+    query = "SELECT count(*) FROM range(500000000) WHERE hash(range) % 7 = 0"
+    with pytest.raises(SystemExit, match="ran past --timeout 0.1s"):
+        cli._emit_within(SlowToAttach(), query, "csv", None, 0.1)
+
+
 def test_sql_within_the_timeout_prints_the_result(
     storage: str, capsys: pytest.CaptureFixture
 ) -> None:
@@ -1186,6 +1204,11 @@ def test_sql_within_the_timeout_prints_the_result(
 def test_sql_refuses_a_timeout_that_is_not_positive(storage: str, seconds: str) -> None:
     with pytest.raises(SystemExit):
         run_cli("--storage-url", storage, "sql", "SELECT 1", "--timeout", seconds)
+
+
+def test_columns_whose_names_differ_only_in_case_keep_their_values() -> None:
+    rel = duckdb.connect().sql("SELECT TIMESTAMPTZ '2026-01-01 00:00:00+00' AS t, 1 AS \"T\"")
+    assert cli._readable(rel).fetchall()[0][1] == 1
 
 
 def test_sql_prints_geometries_as_wkt_and_zoned_times_as_text(
@@ -1202,3 +1225,8 @@ def test_sql_prints_geometries_as_wkt_and_zoned_times_as_text(
     # The text is in the session's time zone, which follows the machine.
     shown = dt.datetime.fromisoformat(time_text + ":00")
     assert shown == dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
+
+
+def test_a_list_of_geometries_is_printed_as_wkt() -> None:
+    rel = duckdb.connect().sql("SELECT 'POINT(1 2)'::GEOMETRY AS g, ['POINT(1 2)'::GEOMETRY] AS list")
+    assert cli._readable(rel).fetchall() == [("POINT (1 2)", "['POINT (1 2)']")]

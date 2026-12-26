@@ -254,9 +254,8 @@ def _emit_rows(
 def _readable_column(name: str, type_name: str) -> str | None:
     """A text form for a column type Python cannot print as is, or None."""
     quoted = '"' + name.replace('"', '""') + '"'
-    if type_name.startswith("GEOMETRY"):
-        return f"ST_AsText({quoted}) AS {quoted}"
-    if type_name == "TIMESTAMP WITH TIME ZONE":
+    # GEOMETRY, GEOMETRY('OGC:CRS84') and lists of them; a geometry casts to its WKT.
+    if type_name.startswith("GEOMETRY") or type_name == "TIMESTAMP WITH TIME ZONE":
         return f"CAST({quoted} AS VARCHAR) AS {quoted}"
     return None
 
@@ -267,7 +266,8 @@ def _readable(rel: duckdb.DuckDBPyRelation) -> duckdb.DuckDBPyRelation:
     converted = [
         _readable_column(name, str(type_)) for name, type_ in zip(names, rel.types)
     ]
-    if not any(converted) or len(set(names)) < len(names):
+    # DuckDB compares names without regard to case, so `t` and `T` would read one column twice.
+    if not any(converted) or len({name.lower() for name in names}) < len(names):
         return rel
     quoted = ['"' + name.replace('"', '""') + '"' for name in names]
     return rel.project(", ".join(c or q for c, q in zip(converted, quoted)))
@@ -1646,16 +1646,24 @@ def _emit_within(
     if timeout is None:
         return _emit(conn, sql, fmt, out)
     timed_out = threading.Event()
+    done = threading.Event()
 
     def stop() -> None:
+        if done.wait(min(timeout, threading.TIMEOUT_MAX)):
+            return
         timed_out.set()
-        conn.interrupt()
+        # An interrupt stops only a query that is running, and attaching a dataset
+        # takes several steps, so repeat it until the command ends.
+        while not done.is_set():
+            conn.interrupt()
+            done.wait(0.1)
 
-    timer = threading.Timer(timeout, stop)
-    timer.start()
+    watcher = threading.Thread(target=stop, daemon=True)
+    watcher.start()
     try:
         return _emit(conn, sql, fmt, out)
-    except duckdb.InterruptException:
+    except duckdb.Error:
+        # An interrupted ATTACH can come out as another error, such as a missing schema.
         if not timed_out.is_set():
             raise
         fail(
@@ -1664,7 +1672,8 @@ def _emit_within(
             "or give a longer --timeout."
         )
     finally:
-        timer.cancel()
+        done.set()
+        watcher.join()
 
 
 _HTTP_TIMEOUT = "Timeout was reached"
