@@ -26,6 +26,7 @@ from queria import (
     catalog,
     core,
     dataset_clone,
+    lint,
     dataset_versions,
     docs,
     feedback,
@@ -434,7 +435,7 @@ def _add_dataset_write_parsers(sub: Any) -> None:
 
 def _add_dataset_parser(sub: Any) -> None:
     p_dataset = sub.add_parser(
-        "dataset", help="list, create, edit, clone or delete datasets"
+        "dataset", help="list, create, edit, clone, lint or delete datasets"
     )
     dataset_sub = p_dataset.add_subparsers(dest="dataset_command", required=True)
     p_list = dataset_sub.add_parser(
@@ -451,6 +452,7 @@ def _add_dataset_parser(sub: Any) -> None:
     _add_dataset_write_parsers(dataset_sub)
     dataset_versions.add_parsers(dataset_sub)
     dataset_clone.add_parser(dataset_sub)
+    lint.add_parser(dataset_sub)
     from queria import sharing
 
     sharing.add_parsers(dataset_sub, "dataset")
@@ -1515,6 +1517,8 @@ def _main(argv: Sequence[str] | None) -> None:
             return
         if args.dataset_command == "clone":
             raise SystemExit(dataset_clone.run(args))
+        if args.dataset_command == "lint":
+            raise SystemExit(lint.run(args))
         if args.dataset_command == "versions":
             from queria import dataset_versions
 
