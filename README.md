@@ -42,6 +42,24 @@ tabledoc load --ducklake .fdl/work.sqlite --out build/assets # check the descrip
 fdl commit .fdl/work.sqlite --assets build/assets -m "Build" && fdl push .fdl/work.sqlite
 ```
 
+To publish with FDL v2, run it as `queria fdl`, which gives it your token. Point `fdl:publish` in `datapackage.json` at the dataset:
+
+```json
+"fdl:publish": {
+  "default": {
+    "store": "s3://datasets/<handle>/my-dataset/",
+    "url": "https://data.queria.io/datasets/<handle>/my-dataset/"
+  }
+}
+```
+
+```bash
+queria fdl commit -m "Build"
+queria fdl push && queria fdl publish
+```
+
+FDL v2 is not installed with queria yet: download it from the [releases](https://github.com/queria-io/fdl/releases) and set `QUERIA_FDL` to its path.
+
 See [Publish data](https://docs.queria.io/en/publish) for the whole procedure.
 
 ## API token
