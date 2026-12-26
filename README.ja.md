@@ -44,6 +44,28 @@ fdl commit .fdl/work.sqlite --assets build/assets -m "Build" && fdl push .fdl/wo
 
 手順の全体は[データを公開する](https://docs.queria.io/publish)を参照してください。
 
+### 識別子を点検する
+
+コードの列に識別子（`entity: jp.city`）を付けると、ほかの人が自分のテーブルと結合できます。`queria dataset lint` は、識別子の無いコードの列を一覧にします。
+
+```bash
+queria dataset lint                              # ここにある *.tabledoc.yml を読む
+queria dataset lint --ducklake .fdl/work.sqlite  # 値の形も調べる
+```
+
+コードの名前と形は [queria-io/vocabulary](https://github.com/queria-io/vocabulary) から読みます。独自のルールは、`tabledoc.yml` の隣の `queria-lint.yml` に書きます。
+
+```yaml
+rules:
+  - columns: [mcd, "*_mcd"]
+    entity: jp.city
+    pattern: "[0-9]{5}"
+ignore:
+  - accidents.prefecture_code   # 警察の番号は都道府県コードと違う
+```
+
+`columns` は列の名前、`titles` は列の題の末尾です。独自のルールを先に当てます。Queria に公開できる識別子は、語彙にあるものだけです。`--strict` を付けると、見つかったときに終了コード 1 で終わります。
+
 ## API トークン
 
 トークンなしでも使えますが、レートリミットがあります。ブラウザでログインするとトークン（有効期限 90 日）が発行され、上限が上がります:

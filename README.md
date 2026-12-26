@@ -44,6 +44,28 @@ fdl commit .fdl/work.sqlite --assets build/assets -m "Build" && fdl push .fdl/wo
 
 See [Publish data](https://docs.queria.io/en/publish) for the whole procedure.
 
+### Check the identifiers
+
+An entity on a code column (`entity: jp.city`) lets others join your table with theirs. `queria dataset lint` lists the code columns without one:
+
+```bash
+queria dataset lint                              # read the *.tabledoc.yml files here
+queria dataset lint --ducklake .fdl/work.sqlite  # also check the values
+```
+
+The names and the form of each code come from [queria-io/vocabulary](https://github.com/queria-io/vocabulary). Add your own rules in `queria-lint.yml`, next to `tabledoc.yml`:
+
+```yaml
+rules:
+  - columns: [mcd, "*_mcd"]
+    entity: jp.city
+    pattern: "[0-9]{5}"
+ignore:
+  - accidents.prefecture_code   # the police number prefectures differently
+```
+
+`columns` are column names and `titles` are the ends of column titles. Your rules are tried first. Publishing to Queria accepts only the entities of the vocabulary. With `--strict`, the command exits with 1 when it finds something.
+
 ## API token
 
 You can use the client without a token, but the rate limit is lower. To raise it, log in from the browser, which gives you a token that lasts 90 days:
