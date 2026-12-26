@@ -1647,16 +1647,24 @@ def _emit_within(
     if timeout is None:
         return _emit(conn, sql, fmt, out)
     timed_out = threading.Event()
+    done = threading.Event()
 
     def stop() -> None:
+        if done.wait(min(timeout, threading.TIMEOUT_MAX)):
+            return
         timed_out.set()
-        conn.interrupt()
+        # An interrupt stops only a query that is running, and attaching a dataset
+        # takes several steps, so repeat it until the command ends.
+        while not done.is_set():
+            conn.interrupt()
+            done.wait(0.1)
 
-    timer = threading.Timer(timeout, stop)
-    timer.start()
+    watcher = threading.Thread(target=stop, daemon=True)
+    watcher.start()
     try:
         return _emit(conn, sql, fmt, out)
-    except duckdb.InterruptException:
+    except duckdb.Error:
+        # An interrupted ATTACH can come out as another error, such as a missing schema.
         if not timed_out.is_set():
             raise
         fail(
@@ -1665,7 +1673,8 @@ def _emit_within(
             "or give a longer --timeout."
         )
     finally:
-        timer.cancel()
+        done.set()
+        watcher.join()
 
 
 _HTTP_TIMEOUT = "Timeout was reached"

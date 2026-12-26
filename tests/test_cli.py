@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import duckdb
@@ -1173,6 +1174,23 @@ def test_sql_stops_at_the_timeout(storage: str) -> None:
             "sql", "SELECT count(*) FROM range(100000000000) WHERE hash(range) % 7 = 0",
             "--timeout", "0.2",
         )
+
+
+def test_a_timeout_that_passes_before_the_query_starts_still_stops_it() -> None:
+    class SlowToAttach:
+        con = duckdb.connect()
+
+        def sql(self, query: str) -> duckdb.DuckDBPyRelation:
+            time.sleep(0.3)
+            return self.con.sql(query)
+
+        def interrupt(self) -> None:
+            self.con.interrupt()
+
+    # Ends after some seconds when nothing stops it.
+    query = "SELECT count(*) FROM range(500000000) WHERE hash(range) % 7 = 0"
+    with pytest.raises(SystemExit, match="ran past --timeout 0.1s"):
+        cli._emit_within(SlowToAttach(), query, "csv", None, 0.1)
 
 
 def test_sql_within_the_timeout_prints_the_result(
