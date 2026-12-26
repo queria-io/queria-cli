@@ -19,9 +19,11 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
+import duckdb
 import yaml
 
-from queria import core
+from queria import auth, catalog, core
+from queria.vocabulary import DATASET, OWN_ENTITY
 
 VOCABULARY_URL = "https://raw.githubusercontent.com/queria-io/vocabulary/main"
 RULES_FILE = "queria-lint.yml"
@@ -32,9 +34,6 @@ _TIMEOUT_S = 30
 _BRACKETS = re.compile(r"[（(][^（）()]*[）)]")
 # English labels such as "postal code" do not say which country's code they are.
 _CODE_LABEL = re.compile(r"[^\x00-\x7f].*(コード|番号|ID)$")
-# `<handle>.<name>`: an account's own entity, which its datasets can publish. A handle of
-# two letters cannot have one: the vocabulary uses those for countries.
-_OWN_ENTITY = re.compile(r"[a-z][a-z0-9-]{2,62}\.[a-z][a-z0-9_]{0,62}")
 
 
 class LintError(RuntimeError):
@@ -124,19 +123,54 @@ def vocabulary_rules(root: str) -> Rules:
         for row in elements
         if (entity := current.get(row["entity"]))
     ]
-    labels = sorted(
-        (
-            (label, entity["name"])
-            for entity in entities
-            for label in (entity["title"]["ja"], *entity.get("aliases", ()))
-            if _CODE_LABEL.match(label)
-        ),
-        key=lambda pair: -len(pair[0]),
-    )
-    by_title = [
-        Rule(entity, titles=(label,), pattern=patterns.get(entity)) for label, entity in labels
+    labels = [
+        (label, entity["name"])
+        for entity in entities
+        for label in (entity["title"]["ja"], *entity.get("aliases", ()))
     ]
-    return Rules((*by_name, *by_title), current)
+    return Rules((*by_name, *_title_rules(labels, patterns)), current)
+
+
+def _title_rules(
+    labels: Iterable[tuple[str, str]], patterns: dict[str, str | None]
+) -> tuple[Rule, ...]:
+    """A rule for every label that names a code, the longest first."""
+    named = sorted(
+        (pair for pair in labels if _CODE_LABEL.match(pair[0])), key=lambda pair: -len(pair[0])
+    )
+    return tuple(Rule(entity, (), (label,), patterns.get(entity)) for label, entity in named)
+
+
+def with_account_vocabulary(base: Rules, con: core.Connection, handle: str) -> Rules:
+    """``base`` with the entities that ``handle`` published by `queria vocabulary push`."""
+    try:
+        con.attach(f"{handle}/{DATASET}", alias="own")
+        entities = con.sql("SELECT name, former_names, title, aliases FROM own.terms.entities")
+        forms = con.sql("SELECT entity, digits, letters, pattern FROM own.terms.entity_forms")
+        columns = con.sql(
+            "SELECT entity, list(column_name) FROM own.terms.entity_columns GROUP BY ALL ORDER BY 1"
+        )
+        named, formed, listed = (r.fetchall() for r in (entities, forms, columns))
+    except (duckdb.Error, core.NoSuchDatasetError, catalog.CatalogError, ValueError) as exc:
+        raise LintError(f"Cannot read {handle}/{DATASET}: {exc}") from exc
+    by_entity: dict[str, list[dict[str, Any]]] = {}
+    for entity, *form in formed:
+        by_entity.setdefault(entity, []).append(
+            {k: v for k, v in zip(("digits", "letters", "pattern"), form, strict=True) if v}
+        )
+    own = {name: _pattern(by_entity.get(name, ())) for name, *_ in named}
+    patterns = {r.entity: r.pattern for r in base.rules} | own
+    by_name = [
+        Rule(entity, tuple(names), (), patterns.get(entity))
+        for entity, names in ((base.current.get(e, e), names) for e, names in listed)
+    ]
+    labels = [(label, name) for name, _, title, aliases in named for label in (title, *aliases)]
+    return Rules(
+        (*by_name, *_title_rules(labels, own), *base.rules),
+        base.current | {n: name for name, former, *_ in named for n in (name, *former)},
+        base.ignore,
+        base.own,
+    )
 
 
 def _own_rule(path: Path, item: Any) -> Rule:
@@ -160,14 +194,18 @@ def _strings(path: Path, item: dict[str, Any], key: str) -> tuple[str, ...]:
     return tuple(value)
 
 
-def with_own_rules(base: Rules, path: Path) -> Rules:
-    """``base`` with the rules of the file at ``path`` tried first."""
+def read_rules_file(path: Path) -> dict[str, Any]:
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError) as exc:
         raise LintError(f"Cannot read {path}: {exc}") from exc
-    if not isinstance(data, dict):
-        raise LintError(f"{path}: expected `rules` and `ignore`")
+    if not isinstance(data, dict) or not isinstance(data.get("vocabulary"), str | None):
+        raise LintError(f"{path}: expected `vocabulary`, `rules` and `ignore`")
+    return data
+
+
+def with_own_rules(base: Rules, path: Path, data: dict[str, Any]) -> Rules:
+    """``base`` with the rules in ``data``, read from ``path``, tried first."""
     own = tuple(_own_rule(path, item) for item in data.get("rules") or [])
     added = {rule.entity for rule in own} - set(base.current)
     return Rules(
@@ -213,7 +251,7 @@ def lint_table(rules: Rules, table: str, columns: list[dict[str, Any]]) -> Itera
             yield table, name, "different entity", rule.entity, f"the description has {entity}"
         # Another column with the entity already joins the table.
         elif rule and not entity and rule.entity not in marked:
-            refused = rule.entity in rules.own and not _OWN_ENTITY.fullmatch(rule.entity)
+            refused = rule.entity in rules.own and not OWN_ENTITY.fullmatch(rule.entity)
             note = ". To publish it to Queria, name it `<your handle>.<name>`" if refused else ""
             yield (
                 table,
@@ -268,8 +306,6 @@ def lint_values(con: Any, rules: Rules) -> list[Finding]:
 
 
 def _values(working: str, rules: Rules) -> list[Finding]:
-    import duckdb
-
     if not Path(working).is_file():
         raise LintError(f"No working metadata at {working}")
     source = working.replace("'", "''")
@@ -292,7 +328,12 @@ def run(args: argparse.Namespace) -> int:
             raise LintError(f"No folder at {root}")
         rules = vocabulary_rules(args.vocabulary)
         if args.rules or own.is_file():
-            rules = with_own_rules(rules, own)
+            data = read_rules_file(own)
+            if handle := data.get("vocabulary"):
+                token, _ = auth.resolve_token(getattr(args, "token", None))
+                storage = getattr(args, "storage", core.DEFAULT_STORAGE)
+                rules = with_account_vocabulary(rules, core.connect(storage, token=token), handle)
+            rules = with_own_rules(rules, own, data)
         findings = lint(root, rules) + (_values(args.ducklake, rules) if args.ducklake else [])
     except LintError as exc:
         print(f"error: {exc}", file=sys.stderr)

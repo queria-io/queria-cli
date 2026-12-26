@@ -26,15 +26,16 @@ from queria import (
     catalog,
     core,
     dataset_clone,
-    lint,
     dataset_versions,
     docs,
     feedback,
+    lint,
     reports,
     skills,
     status,
     telemetry,
     views,
+    vocabulary,
 )
 
 FORMATS = ("table", "csv", "json", "jsonl", "markdown")
@@ -459,6 +460,7 @@ def _add_dataset_parser(sub: Any) -> None:
 
 
 def _add_platform_parsers(sub: Any) -> None:
+    vocabulary.add_parser(sub)
     p_plan = sub.add_parser("plan", help="show which plan features you can use")
     _add_output_args(p_plan)
 
@@ -1530,6 +1532,9 @@ def _main(argv: Sequence[str] | None) -> None:
         from queria import manage
 
         raise SystemExit(manage.run(args))
+
+    if args.command == "vocabulary":
+        raise SystemExit(vocabulary.run(args))
 
     if args.command == "plan":
         _run_platform(_run_plan, args)

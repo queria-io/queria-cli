@@ -66,6 +66,25 @@ ignore:
 
 `columns` は列の名前、`titles` は列の題の末尾です。独自のルールを先に当てます。データセットを Queria に公開するときは、語彙にある識別子のほかに、アカウント独自の識別子を `<アカウント名>.<名前>`（アカウント名が `acme` なら `acme.customer`）の形で使えます。`--strict` を付けると、見つかったときに終了コード 1 で終わります。
 
+同じ意味とルールをアカウントのどのリポジトリでも使うには、`entities.yml` に 1 回だけ書きます。書き方は [entities/jp.yml](https://github.com/queria-io/vocabulary/blob/main/entities/jp.yml) と同じで、列の名前を書く `columns` が加わります。
+
+```yaml
+- name: acme.customer
+  title: { ja: 顧客, en: Customer }
+  aliases: [顧客番号]
+  columns: [customer_id, "*_customer_id"]
+  forms:
+    - pattern: "C[0-9]{6}"
+- name: jp.city        # 共通の語彙の識別子に書けるのは columns だけ
+  columns: [mcd]
+```
+
+```bash
+queria vocabulary push   # データセット acme/vocabulary として公開する。初めて作るときは非公開
+```
+
+各リポジトリの `queria-lint.yml` には `vocabulary: acme` と書きます。`queria-lint.yml` にあるルールは、これより先に使います。
+
 ## API トークン
 
 トークンなしでも使えますが、レートリミットがあります。ブラウザでログインするとトークン（有効期限 90 日）が発行され、上限が上がります:
