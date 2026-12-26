@@ -1188,6 +1188,11 @@ def test_sql_refuses_a_timeout_that_is_not_positive(storage: str, seconds: str) 
         run_cli("--storage-url", storage, "sql", "SELECT 1", "--timeout", seconds)
 
 
+def test_columns_whose_names_differ_only_in_case_keep_their_values() -> None:
+    rel = duckdb.connect().sql("SELECT TIMESTAMPTZ '2026-01-01 00:00:00+00' AS t, 1 AS \"T\"")
+    assert cli._readable(rel).fetchall()[0][1] == 1
+
+
 def test_sql_prints_geometries_as_wkt_and_zoned_times_as_text(
     storage: str, capsys: pytest.CaptureFixture
 ) -> None:

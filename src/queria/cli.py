@@ -267,7 +267,8 @@ def _readable(rel: duckdb.DuckDBPyRelation) -> duckdb.DuckDBPyRelation:
     converted = [
         _readable_column(name, str(type_)) for name, type_ in zip(names, rel.types)
     ]
-    if not any(converted) or len(set(names)) < len(names):
+    # DuckDB compares names without regard to case, so `t` and `T` would read one column twice.
+    if not any(converted) or len({name.lower() for name in names}) < len(names):
         return rel
     quoted = ['"' + name.replace('"', '""') + '"' for name in names]
     return rel.project(", ".join(c or q for c, q in zip(converted, quoted)))
