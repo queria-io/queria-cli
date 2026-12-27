@@ -2,6 +2,19 @@
 
 <!-- version list -->
 
+## v0.75.0 (2026-12-27)
+
+### Documentation
+
+- Name FLOPS Inc. as the copyright holder and author
+  ([`c673572`](https://github.com/queria-io/queria-cli/commit/c673572f7ddc547e2ccbfe44716f617f8f086839))
+
+### Features
+
+- Explain datasets that do not allow downloads
+  ([`15fd044`](https://github.com/queria-io/queria-cli/commit/15fd044ce4e329dc121d5292e3563f7cf393ceb3))
+
+
 ## v0.74.0 (2026-12-27)
 
 ### Features
