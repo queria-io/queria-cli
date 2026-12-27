@@ -66,25 +66,6 @@ ignore:
 
 `columns` are column names and `titles` are the ends of column titles. Your rules are tried first. Besides the entities of the vocabulary, a dataset can publish entities of its own account, named `<handle>.<name>` (`acme.customer` for the handle `acme`). With `--strict`, the command exits with 1 when it finds something.
 
-To use the same meanings and rules in every repository of your account, write them once in `entities.yml`, in the form of [entities/jp.yml](https://github.com/queria-io/vocabulary/blob/main/entities/jp.yml) plus `columns`:
-
-```yaml
-- name: acme.customer
-  title: { ja: 顧客, en: Customer }
-  aliases: [顧客番号]
-  columns: [customer_id, "*_customer_id"]
-  forms:
-    - pattern: "C[0-9]{6}"
-- name: jp.city        # an entity of the shared vocabulary takes only columns
-  columns: [mcd]
-```
-
-```bash
-queria vocabulary push   # publishes the file as your dataset acme/vocabulary, private at first
-```
-
-Then put `vocabulary: acme` in the `queria-lint.yml` of each repository. The rules of the file itself still come first.
-
 ## API token
 
 You can use the client without a token, but the rate limit is lower. To raise it, log in from the browser, which gives you a token that lasts 90 days:
