@@ -42,9 +42,11 @@ tabledoc load --ducklake .fdl/work.sqlite --out build/assets # check the descrip
 fdl commit .fdl/work.sqlite --assets build/assets -m "Build" && fdl push .fdl/work.sqlite
 ```
 
-To publish with FDL v2, run it as `queria fdl`, which gives it your token. Point `fdl:publish` in `datapackage.json` at the dataset:
+To publish with FDL v2, run it as `queria fdl`, which gives it your token. In `datapackage.json`, set `title` and `language`, which Queria requires, and point `fdl:publish` at the dataset:
 
 ```json
+"title": "My dataset",
+"language": "en",
 "fdl:publish": {
   "default": {
     "store": "s3://datasets/<handle>/my-dataset/",
