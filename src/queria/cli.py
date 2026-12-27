@@ -29,6 +29,7 @@ from queria import (
     lint,
     dataset_versions,
     docs,
+    fdl_v2,
     feedback,
     reports,
     skills,
@@ -726,6 +727,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_fdl_credential.add_argument("operation", help="get (others do nothing)")
 
     _add_dataset_parser(sub)
+    fdl_v2.add_parser(sub)
     reports.add_parser(sub)
     views.add_parsers(sub)
     _add_platform_parsers(sub)
@@ -1530,6 +1532,9 @@ def _main(argv: Sequence[str] | None) -> None:
         from queria import manage
 
         raise SystemExit(manage.run(args))
+
+    if args.command == "fdl":
+        raise SystemExit(fdl_v2.run(args))
 
     if args.command == "plan":
         _run_platform(_run_plan, args)
