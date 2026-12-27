@@ -25,6 +25,12 @@ PRO_REQUIRED_MESSAGE = (
     "are free to browse."
 )
 
+DOWNLOAD_RESTRICTED_MESSAGE = (
+    "The publisher's terms do not allow this dataset to be downloaded. Query it "
+    "through the Queria MCP server (https://docs.queria.io/mcp), which returns "
+    "results only."
+)
+
 MIN_DUCKDB = (2, 0, 1)
 
 _IDENT_RE = re.compile(r"^[A-Za-z0-9_]+$")
@@ -624,6 +630,8 @@ class Connection:
             raise NoSuchDatasetError(dataset.rpartition("/")[2], str(exc)) from exc
         if row.get("pro_required") is True:
             raise catalog_api.CatalogError(f"{dataset}: {PRO_REQUIRED_MESSAGE}")
+        if row.get("download_restricted") is True:
+            raise catalog_api.CatalogError(f"{dataset}: {DOWNLOAD_RESTRICTED_MESSAGE}")
         url = str(row.get("catalog_url") or "")
         if not url:
             raise NoSuchDatasetError(dataset.rpartition("/")[2])
