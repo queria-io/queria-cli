@@ -84,7 +84,7 @@ def test_own_rules_come_first_and_ignore(rules: lint.Rules, tmp_path: Path) -> N
         "ignore: [t.postal_*]\n",
         encoding="utf-8",
     )
-    own = lint.with_own_rules(rules, path, lint.read_rules_file(path))
+    own = lint.with_own_rules(rules, path)
     columns = [{"name": n} for n in ("school_code", "customer_id", "item_id", "postal_code")]
     findings = list(lint.lint_table(own, "t", columns))
     assert [f[3] for f in findings] == ["jp.city", "shop.customer", "item"]
@@ -100,7 +100,7 @@ def test_invalid_rules(rules: lint.Rules, tmp_path: Path, text: str) -> None:
     path = tmp_path / "queria-lint.yml"
     path.write_text(text, encoding="utf-8")
     with pytest.raises(lint.LintError):
-        lint.with_own_rules(rules, path, lint.read_rules_file(path))
+        lint.with_own_rules(rules, path)
 
 
 def test_values(rules: lint.Rules) -> None:
