@@ -2,6 +2,24 @@
 
 <!-- version list -->
 
+## v0.74.0 (2026-12-27)
+
+### Features
+
+- Add queria fdl to push and publish with FDL v2
+  ([#53](https://github.com/queria-io/queria-cli/pull/53),
+  [`6ba71f2`](https://github.com/queria-io/queria-cli/commit/6ba71f273e52536dcbc47516258919c0a9d5532c))
+
+- **dataset**: Add lint to find code columns without an entity
+  ([`1d28b75`](https://github.com/queria-io/queria-cli/commit/1d28b75697e9cf6ff701f4f34b370b74d9905447))
+
+- **lint**: Accept an account's own entities
+  ([`45d2e84`](https://github.com/queria-io/queria-cli/commit/45d2e84cf3c5be5f10a63e11235b576afd2cd58a))
+
+- **vocabulary**: Publish an account's own entities and read them in dataset lint
+  ([`5681832`](https://github.com/queria-io/queria-cli/commit/5681832cb2c8859606c14aa9febaafcd6d296806))
+
+
 ## v0.73.1 (2026-12-26)
 
 ### Bug Fixes
