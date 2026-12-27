@@ -5,7 +5,7 @@ description = "Query Japanese open data on Queria (data.queria.io) from the term
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-authors = [{ name = "flo8s" }]
+authors = [{ name = "FLOPS Inc." }]
 keywords = ["opendata", "japan", "duckdb", "ducklake"]
 dependencies = [
     "duckdb>=2.0.1,<3.0",
