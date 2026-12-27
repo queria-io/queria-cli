@@ -504,6 +504,24 @@ def test_a_premium_dataset_without_the_plan_says_pro_is_needed(
             conn.attach("estimates")
 
 
+def test_a_dataset_that_does_not_allow_downloads_says_how_to_query_it(
+    storage: str, resolver
+) -> None:
+    from queria import catalog as catalog_api
+
+    resolver.rows["rates"] = {
+        "handle": "queria",
+        "name": "rates",
+        "qualified_name": "queria/rates",
+        "visibility": "public",
+        "catalog_url": f"{storage}/demo/metadata.db",
+        "download_restricted": True,
+    }
+    with queria.connect(storage, api_url=resolver.url) as conn:
+        with pytest.raises(catalog_api.CatalogError, match="Queria MCP server"):
+            conn.attach("rates")
+
+
 def test_two_handles_cannot_share_one_alias(storage: str, resolver) -> None:
     for handle in ("alice", "bob"):
         resolver.rows[f"{handle}/demo"] = {
