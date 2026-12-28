@@ -49,7 +49,7 @@ fdl commit .fdl/work.sqlite --assets build/assets -m "Build" && fdl push .fdl/wo
 コードの列に識別子（`entity: jp.city`）を付けると、ほかの人が自分のテーブルと結合できます。`queria dataset lint` は、識別子の無いコードの列を一覧にします。
 
 ```bash
-queria dataset lint                              # ここにある *.tabledoc.yml を読む
+queria dataset lint                              # ここにある説明ファイルを読む
 queria dataset lint --ducklake .fdl/work.sqlite  # 値の形も調べる
 ```
 
@@ -64,7 +64,7 @@ ignore:
   - accidents.prefecture_code   # 警察の番号は都道府県コードと違う
 ```
 
-`columns` は列の名前、`titles` は列の題の末尾です。独自のルールを先に当てます。データセットを Queria に公開するときは、語彙にある識別子のほかに、アカウント独自の識別子を `<アカウント名>.<名前>`（アカウント名が `acme` なら `acme.customer`）の形で使えます。`--strict` を付けると、見つかったときに終了コード 1 で終わります。
+`columns` は列の名前、`titles` は列の題の末尾です。独自のルールを先に当てます。データセットを Queria に公開するときは、語彙にある識別子のほかに、アカウント独自の識別子を `<アカウント名>.<名前>`（アカウント名が `acme` なら `acme.customer`）の形で使えます。FDL v2 では、`datapackage.json` の `entities` に定義を書きます。`register` の列の名前と、「顧客番号」のようにコードを指す題と別名から、識別子を付ける列を見つけ、`pattern` で値の形を調べます。`--strict` を付けると、見つかったときに終了コード 1 で終わります。
 
 ## API トークン
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import duckdb
@@ -101,6 +102,59 @@ def test_invalid_rules(rules: lint.Rules, tmp_path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
     with pytest.raises(lint.LintError):
         lint.with_own_rules(rules, path)
+
+
+def test_entities_that_the_dataset_defines(rules: lint.Rules, tmp_path: Path) -> None:
+    package = {
+        "entities": [
+            {
+                "name": "acme.customer",
+                "title": {"ja": "顧客"},
+                "synonyms": {"ja": ["顧客番号"]},
+                "former_names": ["acme.client"],
+                "pattern": "C[0-9]{6}",
+                "register": {"table": "main.customers", "column": "customer_id"},
+            },
+            {"name": "acme.item", "register": {"table": "main.items", "column": "id"}},
+            {"name": "jp.school", "register": {"table": "main.schools", "column": "id"}},
+        ],
+        "fdl:definitions": {"parts": "https://example.com/parts"},
+        "resources": [
+            {"name": "sales", "schema": {"fields": [{"name": "buyer_customer_id"}]}},
+            # Described in b.fdl.md.
+            {"name": "b", "schema": {"fields": [{"name": "customer_id"}]}},
+        ],
+    }
+    pins = {
+        "fdl:definitions": {
+            "parts": {"entities": ["acme.part"]},
+            "removed": {"entities": ["acme.removed"]},
+        }
+    }
+    (tmp_path / "datapackage.json").write_text(json.dumps(package), encoding="utf-8")
+    (tmp_path / ".fdl").mkdir()
+    (tmp_path / ".fdl/upstreams.json").write_text(json.dumps(pins), encoding="utf-8")
+    (tmp_path / "a.fdl.yml").write_text(
+        "table: main.a\ncolumns:\n  - {name: x, title: 顧客番号}\n"
+        "  - {name: id}\n  - {name: p, entity: acme.part}\n  - {name: r, entity: acme.removed}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "b.fdl.md").write_text(
+        "---\ntable: main.b\ncolumns:\n  - {name: customer_id, entity: acme.client}\n"
+        "  - {name: school_code}\n---\nA guide: [not YAML\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "s.fdl.yml").write_text("schema: main\ntitle: Main\n", encoding="utf-8")
+    (tmp_path / "queria-lint.yml").write_text("ignore: [b.school_code]\n", encoding="utf-8")
+
+    defined = lint.with_definitions(rules, tmp_path)
+    assert next(r for r in defined.rules if r.entity == "acme.customer").pattern == "C[0-9]{6}"
+    own = lint.with_own_rules(defined, tmp_path / "queria-lint.yml")
+    assert [f[:4] for f in lint.lint(tmp_path, own)] == [
+        ("main.sales", "buyer_customer_id", "no entity", "acme.customer"),
+        ("main.a", "x", "no entity", "acme.customer"),
+        ("main.a", "r", "unknown entity", "acme.removed"),
+    ]
 
 
 def test_values(rules: lint.Rules) -> None:
