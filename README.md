@@ -69,7 +69,7 @@ See [Publish data](https://docs.queria.io/en/publish) for the whole procedure.
 An entity on a code column (`entity: jp.city`) lets others join your table with theirs. `queria dataset lint` lists the code columns without one:
 
 ```bash
-queria dataset lint                              # read the *.tabledoc.yml files here
+queria dataset lint                              # read the descriptions here
 queria dataset lint --ducklake .fdl/work.sqlite  # also check the values
 ```
 
@@ -84,7 +84,7 @@ ignore:
   - accidents.prefecture_code   # the police number prefectures differently
 ```
 
-`columns` are column names and `titles` are the ends of column titles. Your rules are tried first. Besides the entities of the vocabulary, a dataset can publish entities of its own account, named `<handle>.<name>` (`acme.customer` for the handle `acme`). With `--strict`, the command exits with 1 when it finds something.
+`columns` are column names and `titles` are the ends of column titles. Your rules are tried first. Besides the entities of the vocabulary, a dataset can publish entities of its own account, named `<handle>.<name>` (`acme.customer` for the handle `acme`). With FDL v2, define them under `entities` in `datapackage.json`: the command finds the columns that need one by the name of the `register` column and by titles and synonyms that name a code (`顧客番号`), and checks the values with `pattern`. With `--strict`, the command exits with 1 when it finds something.
 
 ## API token
 

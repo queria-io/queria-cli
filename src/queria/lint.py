@@ -1,14 +1,15 @@
 """`queria dataset lint`: check which columns of a dataset should have an entity.
 
 An entity says what a code identifies (`jp.city`, `jp.school`), so that tables which
-share it can be joined. The rules come from Queria's vocabulary and from the dataset's
-own rules file.
+share it can be joined. The rules come from Queria's vocabulary, from the entities that
+the dataset defines and from its own rules file.
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import json
 import re
 import sys
 import urllib.error
@@ -25,10 +26,16 @@ from queria import core
 
 VOCABULARY_URL = "https://raw.githubusercontent.com/queria-io/vocabulary/main"
 RULES_FILE = "queria-lint.yml"
+PACKAGE_FILE = "datapackage.json"
 COLUMNS = ("table", "column", "problem", "entity", "detail")
 
 _ENTITY_FILES = ("jp", "au", "us", "world")
 _TIMEOUT_S = 30
+# Where `fdl pin` notes the entities that other datasets define.
+_PINS = Path(".fdl", "upstreams.json")
+_SKIPPED_FOLDERS = frozenset(("target", "dbt_packages", "node_modules", "tables"))
+# Names that a register can give its codes, but that mean something else in other tables.
+_GENERIC_COLUMNS = frozenset(("id", "code", "key", "number"))
 _BRACKETS = re.compile(r"[（(][^（）()]*[）)]")
 # English labels such as "postal code" do not say which country's code they are.
 _CODE_LABEL = re.compile(r"[^\x00-\x7f].*(コード|番号|ID)$")
@@ -68,10 +75,12 @@ class Rules:
     """The entity's name now, by its name now and its former names."""
     ignore: tuple[str, ...] = ()
     own: frozenset[str] = frozenset()
-    """Entities that only the dataset's rules file has."""
+    """Entities that the vocabulary does not have."""
 
     def ignores(self, table: str, column: str) -> bool:
-        return any(fnmatchcase(f"{table}.{column}", name) for name in self.ignore)
+        # FDL v2 writes the schema before the table.
+        names = (f"{table}.{column}", f"{table.rpartition('.')[2]}.{column}")
+        return any(fnmatchcase(name, pattern) for name in names for pattern in self.ignore)
 
     def find(self, column: str, title: str) -> Rule | None:
         return next((r for r in self.rules if r.matches(column, title)), None)
@@ -139,14 +148,90 @@ def vocabulary_rules(root: str) -> Rules:
     return Rules((*by_name, *by_title), current)
 
 
-def _own_rule(path: Path, item: Any) -> Rule:
-    if not isinstance(item, dict) or not isinstance(item.get("entity"), str):
-        raise LintError(f"{path}: every rule needs an entity")
-    pattern = item.get("pattern")
+def _json(path: Path) -> dict[str, Any]:
+    """The object in the file at ``path``, or an empty one if there is no file."""
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise LintError(f"Cannot read {path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise LintError(f"{path}: expected an object")
+    return data
+
+
+def _objects(value: Any) -> list[dict[str, Any]]:
+    return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
+
+
+def _texts(value: Any) -> Iterator[str]:
+    """Every string in ``value``, whatever its languages."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, (list, dict)):
+        for item in value.values() if isinstance(value, dict) else value:
+            yield from _texts(item)
+
+
+def _defined_rule(path: Path, entity: dict[str, Any]) -> Rule:
+    pattern = _valid_pattern(path, entity["name"], entity.get("pattern"))
+    register = entity.get("register")
+    column = register.get("column") if isinstance(register, dict) else None
+    named = isinstance(column, str) and column not in _GENERIC_COLUMNS
+    labels = (*_texts(entity.get("title")), *_texts(entity.get("synonyms")))
+    return Rule(
+        entity["name"],
+        columns=(column, f"*_{column}") if named else (),
+        titles=tuple(label for label in labels if _CODE_LABEL.match(label)),
+        pattern=pattern,
+    )
+
+
+def with_definitions(base: Rules, root: Path) -> Rules:
+    """``base`` with the entities that the dataset in ``root`` defines or takes from others."""
+    path = root / PACKAGE_FILE
+    package = _json(path)
+    # For an entity of the vocabulary, a dataset gives only its register.
+    defined = [
+        entity
+        for entity in _objects(package.get("entities"))
+        if isinstance(entity.get("name"), str) and entity["name"] not in base.current
+    ]
+    names = {
+        name: entity["name"]
+        for entity in defined
+        for name in (*_strings(path, entity, "former_names"), entity["name"])
+    }
+    pins = _json(root / _PINS).get("fdl:definitions")
+    sources = package.get("fdl:definitions")
+    pinned = [
+        name
+        for dataset in (sources if isinstance(sources, dict) else {})
+        if isinstance(pins, dict) and isinstance(pins.get(dataset), dict)
+        for name in _texts(pins[dataset].get("entities"))
+    ]
+    added = {name: name for name in pinned} | names
+    return replace(
+        base,
+        rules=(*(_defined_rule(path, entity) for entity in defined), *base.rules),
+        current=added | base.current,
+        own=base.own | (added.keys() - base.current.keys()),
+    )
+
+
+def _valid_pattern(path: Path, entity: str, pattern: Any) -> str | None:
     try:
         re.compile(pattern or "")
     except (re.error, TypeError) as exc:
-        raise LintError(f"{path}: the pattern of {item['entity']} is not valid: {exc}") from exc
+        raise LintError(f"{path}: the pattern of {entity} is not valid: {exc}") from exc
+    return pattern
+
+
+def _own_rule(path: Path, item: Any) -> Rule:
+    if not isinstance(item, dict) or not isinstance(item.get("entity"), str):
+        raise LintError(f"{path}: every rule needs an entity")
+    pattern = _valid_pattern(path, item["entity"], item.get("pattern"))
     columns, titles = (_strings(path, item, key) for key in ("columns", "titles"))
     if not columns and not titles:
         raise LintError(f"{path}: the rule of {item['entity']} needs columns or titles")
@@ -175,7 +260,7 @@ def with_own_rules(base: Rules, path: Path) -> Rules:
         (*(replace(r, entity=base.current.get(r.entity, r.entity)) for r in own), *base.rules),
         base.current | {name: name for name in added},
         _strings(path, data, "ignore"),
-        frozenset(added),
+        base.own | added,
     )
 
 
@@ -184,20 +269,60 @@ def _title(value: Any) -> str:
     return text if isinstance(text, str) else ""
 
 
+def _description(path: Path) -> dict[str, Any]:
+    try:
+        text = path.read_text(encoding="utf-8")
+        # The guide after the front matter is not YAML.
+        front = text.split("\n---", 1)[0] if path.suffix == ".md" else text
+        data = yaml.safe_load(front)
+    except (OSError, yaml.YAMLError) as exc:
+        raise LintError(f"Cannot read {path}: {exc}") from exc
+    return data if isinstance(data, dict) else {}
+
+
+def _columns(value: Any) -> list[dict[str, Any]]:
+    return [c for c in _objects(value) if isinstance(c.get("name"), str)]
+
+
+def _qualified(table: str) -> str:
+    return table if "." in table else f"main.{table}"
+
+
+def _packaged_tables(package: dict[str, Any]) -> Iterator[tuple[str, list[dict[str, Any]]]]:
+    """The tables that FDL v2 lists in datapackage.json, which can describe their columns too."""
+    for table in _objects(package.get("resources")):
+        schema = table.get("schema")
+        if isinstance(table.get("name"), str) and isinstance(schema, dict):
+            yield _qualified(table["name"]), _columns(schema.get("fields"))
+
+
 def described_tables(root: Path) -> Iterator[tuple[str, list[dict[str, Any]]]]:
     """Each described table under ``root`` and its columns."""
-    for path in sorted(root.rglob("*.tabledoc.yml")):
-        if any(part.startswith(".") or part == "target" for part in path.relative_to(root).parts):
+    # FDL v2 can describe one table in several places.
+    tables: dict[str, dict[str, dict[str, Any]]] = {}
+
+    def add(table: str, columns: list[dict[str, Any]]) -> None:
+        merged = tables.setdefault(table, {})
+        for column in columns:
+            merged[column["name"]] = merged.get(column["name"], {}) | column
+
+    for table, columns in _packaged_tables(_json(root / PACKAGE_FILE)):
+        add(table, columns)
+    for path in sorted(root.rglob("*")):
+        if not path.name.endswith((".tabledoc.yml", ".fdl.yml", ".fdl.md")):
             continue
-        try:
-            data = yaml.safe_load(path.read_text(encoding="utf-8"))
-        except (OSError, yaml.YAMLError) as exc:
-            raise LintError(f"Cannot read {path}: {exc}") from exc
-        columns = data.get("columns") if isinstance(data, dict) else None
-        yield (
-            path.name.removesuffix(".tabledoc.yml"),
-            [c for c in columns or [] if isinstance(c, dict) and isinstance(c.get("name"), str)],
-        )
+        folders = path.relative_to(root).parts
+        if any(part.startswith(".") or part in _SKIPPED_FOLDERS for part in folders):
+            continue
+        data = _description(path)
+        columns = _columns(data.get("columns"))
+        if path.name.endswith(".tabledoc.yml"):
+            yield path.name.removesuffix(".tabledoc.yml"), columns
+        # A file without a table describes a schema.
+        elif isinstance(data.get("table"), str):
+            add(_qualified(data["table"]), columns)
+    for table, merged in tables.items():
+        yield table, list(merged.values())
 
 
 def lint_table(rules: Rules, table: str, columns: list[dict[str, Any]]) -> Iterator[Finding]:
@@ -290,7 +415,7 @@ def run(args: argparse.Namespace) -> int:
     try:
         if not root.is_dir():
             raise LintError(f"No folder at {root}")
-        rules = vocabulary_rules(args.vocabulary)
+        rules = with_definitions(vocabulary_rules(args.vocabulary), root)
         if args.rules or own.is_file():
             rules = with_own_rules(rules, own)
         findings = lint(root, rules) + (_values(args.ducklake, rules) if args.ducklake else [])
@@ -308,9 +433,10 @@ def add_parser(dataset_sub: Any) -> None:
         "lint",
         help="find code columns without the entity that joins them to other datasets",
         description=(
-            "Reads the *.tabledoc.yml files under a folder and lists the columns that look "
-            "like a code but have no entity, or have a different one. The rules come from "
-            f"Queria's vocabulary and from {RULES_FILE} in that folder."
+            "Reads the *.tabledoc.yml, *.fdl.yml and *.fdl.md files under a folder and lists "
+            "the columns that look like a code but have no entity, or have a different one. "
+            f"The rules come from Queria's vocabulary, from `entities` in {PACKAGE_FILE} and "
+            f"from {RULES_FILE} in that folder."
         ),
     )
     p.add_argument("path", nargs="?", default=".", help="the dataset's folder (default: here)")
