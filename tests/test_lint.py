@@ -157,6 +157,26 @@ def test_entities_that_the_dataset_defines(rules: lint.Rules, tmp_path: Path) ->
     ]
 
 
+def test_entities_of_the_lock_file_replace_those_of_fdl_pin(
+    rules: lint.Rules, tmp_path: Path
+) -> None:
+    definition = {"url": "https://example.com/parts/", "version": "^1.0.0"}
+    lock = {"lockfileVersion": 1, "definitions": {"parts": {"entities": ["acme.part"]}}}
+    pins = {"fdl:definitions": {"parts": {"entities": ["acme.before"]}}}
+    files = {
+        "datapackage.json": {"fdl:definitions": {"parts": definition}},
+        "fdl-lock.json": lock,
+        ".fdl/upstreams.json": pins,
+    }
+    (tmp_path / ".fdl").mkdir()
+    for name, content in files.items():
+        (tmp_path / name).write_text(json.dumps(content), encoding="utf-8")
+    current = lint.with_definitions(rules, tmp_path).current
+    assert "acme.part" in current and "acme.before" not in current
+    (tmp_path / "fdl-lock.json").unlink()
+    assert "acme.before" in lint.with_definitions(rules, tmp_path).current
+
+
 def test_values(rules: lint.Rules) -> None:
     with duckdb.connect() as con:
         con.execute("ATTACH ':memory:' AS d")

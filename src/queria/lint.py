@@ -31,7 +31,9 @@ COLUMNS = ("table", "column", "problem", "entity", "detail")
 
 _ENTITY_FILES = ("jp", "au", "us", "world")
 _TIMEOUT_S = 30
-# Where `fdl pin` notes the entities that other datasets define.
+# Where fdl notes the entities that other datasets define: `definitions` of the lock file
+# of FDL 2.0, or `fdl:definitions` of what `fdl pin` of its alpha versions writes.
+_LOCK = "fdl-lock.json"
 _PINS = Path(".fdl", "upstreams.json")
 _SKIPPED_FOLDERS = frozenset(("target", "dbt_packages", "node_modules", "tables"))
 # Names that a register can give its codes, but that mean something else in other tables.
@@ -203,7 +205,10 @@ def with_definitions(base: Rules, root: Path) -> Rules:
         for entity in defined
         for name in (*_strings(path, entity, "former_names"), entity["name"])
     }
-    pins = _json(root / _PINS).get("fdl:definitions")
+    if (root / _LOCK).is_file():
+        pins = _json(root / _LOCK).get("definitions")
+    else:
+        pins = _json(root / _PINS).get("fdl:definitions")
     sources = package.get("fdl:definitions")
     pinned = [
         name
