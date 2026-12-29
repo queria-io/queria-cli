@@ -2,6 +2,26 @@
 
 <!-- version list -->
 
+## v0.76.0 (2026-12-29)
+
+### Bug Fixes
+
+- **deps**: Stay on fdl-cli below 2 ([#58](https://github.com/queria-io/queria-cli/pull/58),
+  [`d7b84cb`](https://github.com/queria-io/queria-cli/commit/d7b84cb2f22abc79e93774f239c51511f9ddf776))
+
+### Features
+
+- Prepare for FDL 2.0 ([#58](https://github.com/queria-io/queria-cli/pull/58),
+  [`d7b84cb`](https://github.com/queria-io/queria-cli/commit/d7b84cb2f22abc79e93774f239c51511f9ddf776))
+
+- **lint**: Read FDL v2 descriptions and the entities a dataset defines
+  ([`d69856d`](https://github.com/queria-io/queria-cli/commit/d69856d2c2b9b76b8c2e74de988575a70b42fb25))
+
+- **lint**: Read the definitions that the lock file of FDL 2.0 pins
+  ([#58](https://github.com/queria-io/queria-cli/pull/58),
+  [`d7b84cb`](https://github.com/queria-io/queria-cli/commit/d7b84cb2f22abc79e93774f239c51511f9ddf776))
+
+
 ## v0.75.0 (2026-12-27)
 
 ### Documentation
