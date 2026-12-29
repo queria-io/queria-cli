@@ -447,7 +447,9 @@ class Connection:
             and _VERSION_ID_RE.match(str(entry.get("fdl:commit")))
         ]
         if version is None:
-            readable = [r for r in releases if not r.get("fdl:withdrawn")]
+            readable = [
+                r for r in releases if not (r.get("fdl:withdrawn") or r.get("fdl:expired"))
+            ]
             if not readable:
                 raise NoSuchDatasetError(dataset, f"{dataset} has no published version.")
             return max(readable, key=_version_number)["fdl:commit"]

@@ -952,6 +952,7 @@ def iceberg(gateway, resolver):
             _release("10.0.0", _NEW),
             _release("9.0.0", _OLD),
             _release("11.0.0", _GONE, **{"fdl:withdrawn": "2026-12-25T00:00:00Z"}),
+            _release("12.0.0", _GONE, **{"fdl:expired": "2026-12-26T00:00:00Z"}),
         ]
     }
     gateway.objects[f"{path}/datapackage.json"] = json.dumps(listed).encode()
@@ -1021,6 +1022,7 @@ def test_an_iceberg_dataset_reads_a_version_next_to_the_latest(
     [
         ("1.2.3", "no version or tag '1.2.3'"),
         ("11.0.0", "past retention or withdrawn"),
+        ("12.0.0", "past retention or withdrawn"),
         ("", "invalid version"),
     ],
 )
