@@ -60,7 +60,7 @@ queria fdl commit -m "Build"
 queria fdl push && queria fdl publish
 ```
 
-FDL v2 is not installed with queria yet: download it from the [releases](https://github.com/queria-io/fdl/releases) and set `QUERIA_FDL` to its path.
+`queria fdl` needs FDL 0.51 or later, which queria does not install yet: download it from the [releases](https://github.com/queria-io/fdl/releases) whose tag starts with `cli-v` and set `QUERIA_FDL` to its path.
 
 See [Publish data](https://docs.queria.io/en/publish) for the whole procedure.
 

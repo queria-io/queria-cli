@@ -10,7 +10,8 @@ keywords = ["opendata", "japan", "duckdb", "ducklake"]
 dependencies = [
     "duckdb>=2.0.1,<3.0",
     "pyyaml>=6",
-    "fdl-cli>=0.41.0,<2",
+    # From 0.51, fdl-cli is a binary without the `fdl` module, and has other commands.
+    "fdl-cli>=0.41.0,<0.51",
 ]
 
 [project.optional-dependencies]
