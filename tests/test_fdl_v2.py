@@ -30,9 +30,10 @@ def run(*args: str) -> int:
     return exited.value.code
 
 
-def test_it_runs_fdl_with_the_token(tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize("version", ["fdl 0.51.0", "fdl 0.51.0-rc.1", "fdl 1.0.0", "fdl 2.0.0-rc.1"])
+def test_it_runs_fdl_with_the_token(tmp_path, monkeypatch, version) -> None:
     monkeypatch.setenv("QUERIA_TOKEN", "qk_alice")
-    monkeypatch.setenv("QUERIA_FDL", str(fake_fdl(tmp_path, "fdl 2.0.0", code=3)))
+    monkeypatch.setenv("QUERIA_FDL", str(fake_fdl(tmp_path, version, code=3)))
     assert run("push", "--to", "default") == 3
     args, aws = json.loads((tmp_path / "ran.json").read_text())
     assert args == ["push", "--to", "default"]
@@ -42,17 +43,17 @@ def test_it_runs_fdl_with_the_token(tmp_path, monkeypatch) -> None:
 
 def test_it_passes_options_that_come_first(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("QUERIA_TOKEN", "qk_alice")
-    monkeypatch.setenv("QUERIA_FDL", str(fake_fdl(tmp_path, "fdl 2.0.0")))
+    monkeypatch.setenv("QUERIA_FDL", str(fake_fdl(tmp_path, "fdl 0.51.0")))
     assert run("-C", "site", "push") == 0
     assert json.loads((tmp_path / "ran.json").read_text())[0] == ["-C", "site", "push"]
 
 
-@pytest.mark.parametrize("version", ["", "fdl 1.0.0"])
-def test_it_refuses_fdl_v1(tmp_path, monkeypatch, capsys, version) -> None:
+@pytest.mark.parametrize("version", ["", "fdl 0.50.2"])
+def test_it_refuses_an_older_fdl(tmp_path, monkeypatch, capsys, version) -> None:
     monkeypatch.setenv("QUERIA_TOKEN", "qk_alice")
     monkeypatch.setenv("QUERIA_FDL", str(fake_fdl(tmp_path, version)))
     assert run("push") == 1
-    assert "FDL v2 was not found" in capsys.readouterr().err
+    assert "FDL 0.51 or later was not found" in capsys.readouterr().err
     assert not (tmp_path / "ran.json").exists()
 
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -17,8 +18,11 @@ from typing import Any
 
 from queria import auth, core
 
+# The first release in Rust. The previews of it are numbered 2.0.0.
+FIRST = (0, 51)
+
 MISSING = (
-    "FDL v2 was not found: `{fdl}` is {found}. Install it from "
+    "FDL 0.51 or later was not found: `{fdl}` is {found}. Install it from "
     "https://github.com/queria-io/fdl/releases and set QUERIA_FDL to its path"
 )
 
@@ -36,15 +40,16 @@ def store_env(token: str, storage: str) -> dict[str, str]:
 
 
 def find(environ: Mapping[str, str]) -> str:
-    """The FDL v2 command. FDL v1, which queria installs, has the same name."""
+    """The FDL v2 command. The older FDL that queria installs has the same name."""
     fdl = environ.get("QUERIA_FDL") or "fdl"
     path = shutil.which(fdl, path=environ.get("PATH"))
     if path is None:
         raise FileNotFoundError(MISSING.format(fdl=fdl, found="not installed"))
     shown = subprocess.run([path, "--version"], capture_output=True, text=True)
     version = shown.stdout.strip()
-    if shown.returncode != 0 or not version.startswith("fdl 2."):
-        raise FileNotFoundError(MISSING.format(fdl=path, found=version or "FDL v1"))
+    number = re.match(r"fdl (\d+)\.(\d+)\.", version)
+    if shown.returncode != 0 or not number or (int(number[1]), int(number[2])) < FIRST:
+        raise FileNotFoundError(MISSING.format(fdl=path, found=version or "an older FDL"))
     return path
 
 
@@ -70,7 +75,7 @@ def add_parser(sub: Any) -> None:
         add_help=False,
         help="run FDL v2 with your Queria token, to push and publish a dataset",
         description=(
-            "Runs `fdl` (version 2) with your Queria token. In datapackage.json, set "
+            "Runs `fdl` (0.51 or later) with your Queria token. In datapackage.json, set "
             "\"fdl:publish\" to {\"default\": {\"store\": \"s3://datasets/<handle>/<name>/\", "
             "\"url\": \"https://data.queria.io/datasets/<handle>/<name>/\"}}."
         ),
