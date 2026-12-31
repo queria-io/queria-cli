@@ -73,7 +73,7 @@ queria dataset lint                              # read the descriptions here
 queria dataset lint --ducklake .fdl/work.sqlite  # also check the values
 ```
 
-The names and the form of each code come from [queria-io/vocabulary](https://github.com/queria-io/vocabulary). Add your own rules in `queria-lint.yml`, next to `tabledoc.yml`:
+The names and the form of each code come from [queria-io/ontology](https://github.com/queria-io/ontology). Add your own rules in `queria-lint.yml`, next to `tabledoc.yml`:
 
 ```yaml
 rules:
