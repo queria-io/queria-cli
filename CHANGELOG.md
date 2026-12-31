@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.76.2 (2026-12-31)
+
+### Bug Fixes
+
+- Use the renamed ontology repository for lint rules
+  ([#60](https://github.com/queria-io/queria-cli/pull/60),
+  [`06db911`](https://github.com/queria-io/queria-cli/commit/06db911651a7e378bd8fe411a091672a33af53d2))
+
+
 ## v0.76.1 (2026-12-31)
 
 ### Bug Fixes
