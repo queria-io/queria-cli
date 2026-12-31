@@ -24,7 +24,7 @@ import yaml
 
 from queria import core
 
-VOCABULARY_URL = "https://raw.githubusercontent.com/queria-io/vocabulary/main"
+VOCABULARY_URL = "https://raw.githubusercontent.com/queria-io/ontology/main"
 RULES_FILE = "queria-lint.yml"
 PACKAGE_FILE = "datapackage.json"
 COLUMNS = ("table", "column", "problem", "entity", "detail")

@@ -53,7 +53,7 @@ queria dataset lint                              # ここにある説明ファ�
 queria dataset lint --ducklake .fdl/work.sqlite  # 値の形も調べる
 ```
 
-コードの名前と形は [queria-io/vocabulary](https://github.com/queria-io/vocabulary) から読みます。独自のルールは、`tabledoc.yml` の隣の `queria-lint.yml` に書きます。
+コードの名前と形は [queria-io/ontology](https://github.com/queria-io/ontology) から読みます。独自のルールは、`tabledoc.yml` の隣の `queria-lint.yml` に書きます。
 
 ```yaml
 rules:
