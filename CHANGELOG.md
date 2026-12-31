@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.76.1 (2026-12-31)
+
+### Bug Fixes
+
+- **fdl**: Stay below fdl-cli 0.51 and run it as FDL v2
+  ([#61](https://github.com/queria-io/queria-cli/pull/61),
+  [`69da179`](https://github.com/queria-io/queria-cli/commit/69da179bd8a50fb5706f975efb319225932a2c57))
+
+
 ## v0.76.0 (2026-12-29)
 
 ### Bug Fixes
