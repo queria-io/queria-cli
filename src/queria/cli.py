@@ -217,7 +217,14 @@ def _out_format(out: str, fmt: str | None) -> str:
             f"the file format, and {ext} writes {file_fmt}. Drop --format, or "
             f"write to a path the requested format matches."
         )
+    folder = os.path.dirname(out)
+    if folder and not os.path.isdir(folder):
+        fail(f"Cannot write {out}: there is no folder {folder}.")
     return file_fmt
+
+
+def _quoted_path(path: str) -> str:
+    return "'" + path.replace("'", "''") + "'"
 
 
 def _emit_rows(
@@ -244,7 +251,7 @@ def _emit_rows(
                     f"INSERT INTO t VALUES ({placeholders})",
                     [tuple(None if v is None else str(v) for v in row) for row in rows],
                 )
-            con.execute(f"COPY t TO '{out}' (FORMAT PARQUET)")
+            con.execute(f"COPY t TO {_quoted_path(out)} (FORMAT PARQUET)")
         finally:
             con.close()
     else:
@@ -282,10 +289,12 @@ def _emit(
         file_fmt = _out_format(out, fmt)
         if file_fmt in ("csv", "parquet"):
             copy_fmt = "PARQUET" if file_fmt == "parquet" else "CSV, HEADER"
+            # The newline ends a `--` comment before the closing parenthesis.
+            body = f"({core.without_terminator(sql)}\n)"
             with status.waiting("Running the query"):
-                conn.execute(f"COPY ({sql}) TO '{out}' (FORMAT {copy_fmt})")
+                conn.execute(f"COPY {body} TO {_quoted_path(out)} (FORMAT {copy_fmt})")
             if core.reads_catalog_views(sql):
-                probe = conn.sql(f"SELECT 1 FROM ({sql}) LIMIT 1").fetchall()
+                probe = conn.sql(f"SELECT 1 FROM {body} LIMIT 1").fetchall()
                 _note_empty_catalog_view(sql, probe)
             print(f"Wrote {out}", file=sys.stderr)
             return None
@@ -1610,9 +1619,11 @@ def _main(argv: Sequence[str] | None) -> None:
     ) as exc:
         fail(str(exc))
     except duckdb.Error as exc:
-        if _HTTP_TIMEOUT not in str(exc):
-            raise
-        fail(SQL_TIMEOUT_ERROR)
+        if _HTTP_TIMEOUT in str(exc):
+            fail(SQL_TIMEOUT_ERROR)
+        if isinstance(exc, duckdb.OperationalError):
+            fail(str(exc))
+        raise
     finally:
         conn.close()
         telemetry.track_command(

@@ -615,15 +615,20 @@ def test_sql_unknown_dataset_says_so_without_the_catalog(
         run_cli("--storage-url", storage, "sql", "SELECT * FROM nosuchds.ods.aed")
 
 
+def test_sql_read_failure_is_a_message(storage: str) -> None:
+    with pytest.raises(SystemExit, match="No files found"):
+        run_cli("--storage-url", storage, "sql", "SELECT * FROM 'none.csv'")
+
+
 def test_sql_internal_duckdb_error_keeps_the_traceback(
     storage: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
 
     def boom(self: object, query: str) -> None:
-        raise duckdb.IOException("connection reset")
+        raise duckdb.InternalException("broken")
 
     monkeypatch.setattr("queria.core.Connection.sql", boom)
-    with pytest.raises(duckdb.IOException):
+    with pytest.raises(duckdb.InternalException):
         run_cli("--storage-url", storage, "sql", "SELECT 1")
 
 
@@ -801,6 +806,28 @@ def test_out_json_matches_stdout_json(
     out = tmp_path / "result.json"
     run_cli("--storage-url", storage, "sql", query, "--out", str(out))
     assert out.read_text() == printed
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "SELECT '東京' AS name;",
+        "SELECT '東京' AS name -- note",
+        "SELECT '東京' AS name; -- note;",
+    ],
+)
+def test_sql_out_csv_takes_a_terminator_and_comments(
+    storage: str, tmp_path: Path, query: str
+) -> None:
+    out = tmp_path / "it's.csv"
+    run_cli("--storage-url", storage, "sql", query, "--out", str(out))
+    assert out.read_text(encoding="utf-8") == "name\n東京\n"
+
+
+@pytest.mark.parametrize("name", ["result.csv", "result.json"])
+def test_out_says_the_folder_is_missing(storage: str, tmp_path: Path, name: str) -> None:
+    with pytest.raises(SystemExit, match="there is no folder"):
+        run_cli("--storage-url", storage, "sql", "SELECT 1", "--out", str(tmp_path / "x" / name))
 
 
 def test_out_rejects_unknown_extension(storage: str, tmp_path: Path) -> None:

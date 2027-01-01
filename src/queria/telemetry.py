@@ -133,9 +133,11 @@ def reads_local_files(sql: str) -> bool:
         tokens = duckdb.tokenize(sql)
     except Exception:  # noqa: BLE001
         return True
-    ends = [start for start, _ in tokens[1:]] + [len(sql)]
+    # DuckDB counts token positions in bytes.
+    raw = sql.encode()
+    ends = [start for start, _ in tokens[1:]] + [len(raw)]
     for (start, kind), end in zip(tokens, ends):
-        text = sql[start:end].strip()
+        text = raw[start:end].decode(errors="replace").strip()
         quoted = kind == duckdb.token_type.string_const or text.startswith('"')
         if quoted and _PATH_LITERAL_RE.search(text.strip("'\"")):
             return True

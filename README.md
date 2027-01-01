@@ -23,10 +23,10 @@ queria search 人口                        # search datasets, tables and column
 queria search --col 町丁目 --col 人口       # tables holding both columns
 queria info e_stat                       # metadata (license, source, etc.)
 queria schema e_stat                     # list tables
-queria columns e_stat mart_population    # list columns
-queria summarize zipcode.main.zipcodes   # per-column statistics (scans the whole table)
-queria sql "SELECT * FROM zipcode.main.zipcodes LIMIT 10"
-queria sql "SELECT * FROM zipcode.main.zipcodes" --out zipcodes.parquet
+queria columns zipcode postal_codes      # list columns
+queria summarize zipcode.addresses.postal_codes  # per-column statistics (scans the whole table)
+queria sql "SELECT * FROM zipcode.addresses.postal_codes LIMIT 10"
+queria sql "SELECT * FROM zipcode.addresses.postal_codes" --out zipcodes.parquet
 ```
 
 Tables are referenced as `<dataset>.<schema>.<table>`. Referenced datasets are attached automatically.
@@ -36,8 +36,8 @@ Tables are referenced as `<dataset>.<schema>.<table>`. Referenced datasets are a
 A dataset is a version made with [fdl](https://fdl.queria.io) (`fdl commit` and `fdl push`). Its description is written in `tabledoc.yml` and a `<table>.tabledoc.yml` per table, and put into the version with [tabledoc](https://tabledoc.queria.io):
 
 ```bash
-queria dataset create my-dataset                             # register it (private unless you pass --public)
-queria dataset clone my-dataset .fdl/work.sqlite             # make a working catalog, then write your tables into it
+queria dataset create my_dataset                             # register it (private unless you pass --public)
+queria dataset clone my_dataset .fdl/work.sqlite             # make a working catalog, then write your tables into it
 tabledoc load --ducklake .fdl/work.sqlite --out build/assets # check the description and write it into the _tabledoc schema
 fdl commit .fdl/work.sqlite --assets build/assets -m "Build" && fdl push .fdl/work.sqlite
 ```
@@ -49,8 +49,8 @@ To publish with FDL v2, run it as `queria fdl`, which gives it your token. In `d
 "language": "en",
 "fdl:publish": {
   "default": {
-    "store": "s3://datasets/<handle>/my-dataset/",
-    "url": "https://data.queria.io/datasets/<handle>/my-dataset/"
+    "store": "s3://datasets/<handle>/my_dataset/",
+    "url": "https://data.queria.io/datasets/<handle>/my_dataset/"
   }
 }
 ```

@@ -815,6 +815,20 @@ def _quote(value: str) -> str:
     return value.replace("'", "''")
 
 
+def without_terminator(sql: str) -> str:
+    """One statement up to its closing ``;``, to put inside parentheses."""
+    # DuckDB counts token positions in bytes.
+    raw = sql.encode()
+    end = len(raw)
+    for start, kind in reversed(duckdb.tokenize(sql)):
+        if kind == duckdb.token_type.comment:
+            continue
+        if raw[start : start + 1] != b";":
+            break
+        end = start
+    return raw[:end].decode()
+
+
 def summarize_sql(table: str) -> str:
     """SQL summarizing a table (row count, min/max, null ratio per column)."""
     parts = table.split(".")

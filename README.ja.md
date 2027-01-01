@@ -23,10 +23,10 @@ queria search 人口                        # データセット・テーブル�
 queria search --col 町丁目 --col 人口       # 両方の列を持つテーブル
 queria info e_stat                       # メタデータ（ライセンス・出典など）
 queria schema e_stat                     # テーブル一覧
-queria columns e_stat mart_population    # カラム一覧
-queria summarize zipcode.main.zipcodes   # カラム統計（全件スキャン）
-queria sql "SELECT * FROM zipcode.main.zipcodes LIMIT 10"
-queria sql "SELECT * FROM zipcode.main.zipcodes" --out zipcodes.parquet
+queria columns zipcode postal_codes      # 列の一覧
+queria summarize zipcode.addresses.postal_codes  # 列の統計（全件スキャン）
+queria sql "SELECT * FROM zipcode.addresses.postal_codes LIMIT 10"
+queria sql "SELECT * FROM zipcode.addresses.postal_codes" --out zipcodes.parquet
 ```
 
 テーブルは `<dataset>.<schema>.<table>` で参照します。参照したデータセットは自動的に ATTACH されます。
@@ -36,8 +36,8 @@ queria sql "SELECT * FROM zipcode.main.zipcodes" --out zipcodes.parquet
 データセットは [fdl](https://fdl.queria.io) で作るバージョンです（`fdl commit` と `fdl push`）。説明は `tabledoc.yml` とテーブルごとの `<テーブル>.tabledoc.yml` に書き、[tabledoc](https://tabledoc.queria.io) でバージョンに入れます。
 
 ```bash
-queria dataset create my-dataset                             # 登録する（--public を付けないと非公開）
-queria dataset clone my-dataset .fdl/work.sqlite             # 作業用カタログを作り、テーブルを書き込む
+queria dataset create my_dataset                             # 登録する（--public を付けないと非公開）
+queria dataset clone my_dataset .fdl/work.sqlite             # 作業用カタログを作り、テーブルを書き込む
 tabledoc load --ducklake .fdl/work.sqlite --out build/assets # 説明を検査して _tabledoc スキーマに書く
 fdl commit .fdl/work.sqlite --assets build/assets -m "Build" && fdl push .fdl/work.sqlite
 ```
