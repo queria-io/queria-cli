@@ -429,6 +429,8 @@ def run(args: argparse.Namespace) -> int:
         return 2
     if findings or args.format:
         _emit_rows(COLUMNS, findings, args.format, None)
+    if not args.ducklake and not any(True for _ in described_tables(root)):
+        print(f"No table descriptions found under {root.resolve()}", file=sys.stderr)
     print(f"{len(findings)} finding(s)", file=sys.stderr)
     return 1 if findings and args.strict else 0
 

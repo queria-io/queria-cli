@@ -185,6 +185,8 @@ def test_cli_telemetry_subcommand(telemetry_env, capsys: pytest.CaptureFixture) 
         ("SELECT * FROM read_csv_auto(?)", True),
         ("SELECT * FROM 'https://example.com/x'", True),
         ("SELECT * FROM '~/x'", True),
+        ("SELECT '東京都千代田区' AS 住所, * FROM 'sales.csv'", True),
+        ("SELECT 人口, 世帯数, 市区町村 FROM read_csv(?)", True),
     ],
 )
 def test_reads_local_files(sql: str, local: bool) -> None:
