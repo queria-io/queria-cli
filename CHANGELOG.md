@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.76.3 (2027-01-01)
+
+### Bug Fixes
+
+- **sql**: Keep local file paths out of the SQL log and write --out with a trailing semicolon
+  ([#62](https://github.com/queria-io/queria-cli/pull/62),
+  [`4c7054d`](https://github.com/queria-io/queria-cli/commit/4c7054d2b6e347d496345ab8a748c007929db139))
+
+
 ## v0.76.2 (2026-12-31)
 
 ### Bug Fixes
