@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pytest
 
+from queria import core
 from queria.cli import main
 
 
@@ -16,22 +17,37 @@ def test_create_makes_a_private_dataset_by_default(queria_api, capfd) -> None:
     assert "private" in capfd.readouterr().out
 
 
-def test_create_names_the_clone_that_fills_the_dataset(queria_api, capfd) -> None:
+def test_create_shows_publish_steps_for_the_new_dataset(queria_api, capfd, monkeypatch) -> None:
+    monkeypatch.setattr(core, "DEFAULT_STORAGE", "https://data.queria.invalid")
+    monkeypatch.delenv("FDL_REGISTRY", raising=False)
     with pytest.raises(SystemExit) as exit_info:
         main(["dataset", "create", "new_one"])
     assert exit_info.value.code == 0
 
     out = capfd.readouterr().out
-    assert "fdl clone https://data.queria.invalid/datasets/alice/new_one/" in out
+    assert "fdl init" in out
+    assert "fdl host add --gateway alice/new_one" in out
+    assert 'fdl publish -m "Initial publication"' in out
+    assert "fdl clone" not in out
+    assert ".fdl/work.sqlite" not in out
 
 
-def test_create_names_the_remote_on_the_storage_asked_for(queria_api, capfd) -> None:
+def test_create_preserves_remote_when_fdl_uses_another_registry(queria_api, capfd, monkeypatch):
+    monkeypatch.setenv("FDL_REGISTRY", "https://example.invalid/another/")
+    with pytest.raises(SystemExit) as exit_info:
+        main(["dataset", "create", "new_one"])
+    assert exit_info.value.code == 0
+    assert "fdl host add --gateway https://data.queria.invalid/datasets/alice/new_one/" in capfd.readouterr().out
+
+
+def test_create_names_the_remote_on_the_storage_asked_for(queria_api, capfd, monkeypatch) -> None:
+    monkeypatch.delenv("FDL_REGISTRY", raising=False)
     with pytest.raises(SystemExit) as exit_info:
         main(["--storage-url", "https://data.example.invalid", "dataset", "create", "new_one"])
     assert exit_info.value.code == 0
 
     out = capfd.readouterr().out
-    assert "fdl clone https://data.example.invalid/datasets/alice/new_one/" in out
+    assert "fdl host add --gateway https://data.example.invalid/datasets/alice/new_one/" in out
 
 
 def test_an_account_without_a_handle_is_sent_to_the_browser(
