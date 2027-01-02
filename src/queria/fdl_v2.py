@@ -74,11 +74,7 @@ def add_parser(sub: Any) -> None:
         prefix_chars="\0",
         add_help=False,
         help="run FDL v2 with your Queria token, to push and publish a dataset",
-        description=(
-            "Runs `fdl` (0.51 or later) with your Queria token. In datapackage.json, set "
-            "\"fdl:publish\" to {\"default\": {\"store\": \"s3://datasets/<handle>/<name>/\", "
-            "\"url\": \"https://data.queria.io/datasets/<handle>/<name>/\"}}."
-        ),
+        description="Runs `fdl` (0.51 or later) with your Queria token. For FDL 0.58+, use queria login and then run fdl directly.",
     )
     p.add_argument(
         "fdl_args", nargs=argparse.REMAINDER, metavar="...", help="passed to fdl, such as push"

@@ -42,25 +42,12 @@ tabledoc load --ducklake .fdl/work.sqlite --out build/assets # check the descrip
 fdl commit .fdl/work.sqlite --assets build/assets -m "Build" && fdl push .fdl/work.sqlite
 ```
 
-To publish with FDL v2, run it as `queria fdl`, which gives it your token. In `datapackage.json`, set `title` and `language`, which Queria requires, and point `fdl:publish` at the dataset:
+### Use your login with FDL
 
-```json
-"title": "My dataset",
-"language": "en",
-"fdl:publish": {
-  "default": {
-    "store": "s3://datasets/<handle>/my_dataset/",
-    "url": "https://data.queria.io/datasets/<handle>/my_dataset/"
-  }
-}
-```
+Install the current FDL CLI in its own environment (for example, `uv tool install fdl-cli`). Keep both `queria` and `fdl` on your PATH. Run `queria login`, or run `queria auth fdl-credential register` once if you are already signed in.
 
-```bash
-queria fdl commit -m "Build"
-queria fdl push && queria fdl publish
-```
+FDL 0.58+ can retrieve your token for `https://data.queria.io/datasets/` through a command in `~/.config/fdl/credentials.toml` (or `FDL_CREDENTIALS_FILE`). Queria leaves existing credentials in place and never writes your token to this file. `queria logout` removes the entry it added.
 
-`queria fdl` needs FDL 0.51 or later, which queria does not install yet: download it from the [releases](https://github.com/queria-io/fdl/releases) whose tag starts with `cli-v` and set `QUERIA_FDL` to its path.
 
 See [Publish data](https://docs.queria.io/en/publish) for the whole procedure.
 

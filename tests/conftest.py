@@ -21,6 +21,7 @@ from queria import api, core
 def isolate_auth(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-config"))
     monkeypatch.delenv("FDL_CONFIG", raising=False)
+    monkeypatch.setenv("FDL_CREDENTIALS_FILE", str(tmp_path / "fdl" / "credentials.toml"))
     for name in [key for key in os.environ if key.startswith(("QUERIA_", "AWS_"))]:
         monkeypatch.delenv(name, raising=False)
     monkeypatch.delenv("ACTIONS_ID_TOKEN_REQUEST_URL", raising=False)
