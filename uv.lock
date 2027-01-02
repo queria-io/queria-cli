@@ -203,7 +203,7 @@ wheels = [
 
 [[package]]
 name = "queria"
-version = "0.76.4"
+version = "0.77.0"
 source = { editable = "." }
 dependencies = [
     { name = "duckdb" },

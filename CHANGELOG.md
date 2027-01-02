@@ -2,6 +2,21 @@
 
 <!-- version list -->
 
+## v0.77.0 (2027-01-02)
+
+### Bug Fixes
+
+- Show FDL gateway publishing steps after dataset creation
+  ([#64](https://github.com/queria-io/queria-cli/pull/64),
+  [`43aa70b`](https://github.com/queria-io/queria-cli/commit/43aa70b6eeb2156df5fae1ac3fcd125e31a1b53f))
+
+### Features
+
+- Register Queria login as an FDL credential process
+  ([#64](https://github.com/queria-io/queria-cli/pull/64),
+  [`43aa70b`](https://github.com/queria-io/queria-cli/commit/43aa70b6eeb2156df5fae1ac3fcd125e31a1b53f))
+
+
 ## v0.76.4 (2027-01-02)
 
 ### Bug Fixes
