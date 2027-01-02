@@ -175,101 +175,6 @@ def test_cli_telemetry_subcommand(telemetry_env, capsys: pytest.CaptureFixture) 
     assert telemetry.enabled() is True
 
 
-@pytest.mark.parametrize(
-    ("sql", "local"),
-    [
-        ("SELECT 1", False),
-        ("SELECT * FROM zipcode.main.zipcode WHERE pref = '東京都'", False),
-        ("SELECT * FROM 'sales.csv'", True),
-        ("SELECT * FROM read_parquet('data/*.parquet')", True),
-        ("SELECT * FROM read_csv_auto(?)", True),
-        ("SELECT * FROM 'https://example.com/x'", True),
-        ("SELECT * FROM '~/x'", True),
-        ("SELECT '東京都千代田区' AS 住所, * FROM 'sales.csv'", True),
-        ("SELECT 人口, 世帯数, 市区町村 FROM read_csv(?)", True),
-    ],
-)
-def test_reads_local_files(sql: str, local: bool) -> None:
-    assert telemetry.reads_local_files(sql) is local
-
-
-def test_sql_off_until_asked(telemetry_env) -> None:
-    assert telemetry.sql_enabled() is False
-    assert telemetry.track_sql(
-        "SELECT 1", version="0", success=True, error=None, rows=1, duration_ms=3
-    ) is None
-
-
-def test_track_sql_sends_payload(telemetry_env) -> None:
-    _url, received = telemetry_env
-    telemetry.set_sql(True)
-    telemetry.track_sql(
-        "SELECT x FROM a.b.c",
-        version="0.44.0",
-        success=False,
-        error="Binder Error: x",
-        rows=None,
-        duration_ms=12,
-        datasets="a",
-    ).join(timeout=5)
-    _wait_for(received)
-    assert received[0]["path"] == "/sql"
-    body = received[0]["body"]
-    assert body["sql"] == "SELECT x FROM a.b.c"
-    assert body["sql_truncated"] is False
-    assert body["error"] == "Binder Error: x"
-    assert body["success"] is False
-    assert body["datasets"] == "a"
-    assert body["rows"] is None
-    assert body["duration_ms"] == 12
-
-
-def test_track_sql_skips_local_files_and_opt_out(
-    monkeypatch: pytest.MonkeyPatch, telemetry_env
-) -> None:
-    telemetry.set_sql(True)
-    kwargs = dict(version="0", success=True, error=None, rows=1, duration_ms=1)
-    assert telemetry.track_sql("SELECT * FROM 'x.csv'", **kwargs) is None
-    monkeypatch.setenv("DO_NOT_TRACK", "1")
-    assert telemetry.track_sql("SELECT 1", **kwargs) is None
-
-
-@pytest.fixture()
-def terminal(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.delenv("CLAUDECODE", raising=False)
-    monkeypatch.delenv("CODEX_SANDBOX", raising=False)
-    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
-    monkeypatch.setattr("sys.stderr.isatty", lambda: True, raising=False)
-
-    def answer(text: str) -> None:
-        monkeypatch.setattr("builtins.input", lambda: text)
-
-    return answer
-
-
-@pytest.mark.parametrize(("answer", "sent"), [("y", True), ("", False), ("no", False)])
-def test_ask_sql_once(telemetry_env, terminal, answer: str, sent: bool) -> None:
-    terminal(answer)
-    telemetry.ask_sql_once()
-    assert telemetry.sql_enabled() is sent
-    terminal("y")
-    telemetry.ask_sql_once()
-    assert telemetry.sql_enabled() is sent
-
-
-def test_ask_sql_not_without_a_person(
-    monkeypatch: pytest.MonkeyPatch, telemetry_env, terminal
-) -> None:
-    terminal("y")
-    monkeypatch.setenv("CLAUDECODE", "1")
-    telemetry.ask_sql_once()
-    assert telemetry.SQL_KEY not in auth.read_config()
-    monkeypatch.delenv("CLAUDECODE")
-    monkeypatch.setattr("sys.stdin.isatty", lambda: False, raising=False)
-    telemetry.ask_sql_once()
-    assert telemetry.SQL_KEY not in auth.read_config()
-
-
 @pytest.fixture()
 def plain_connect(monkeypatch: pytest.MonkeyPatch) -> None:
     import duckdb
@@ -277,88 +182,28 @@ def plain_connect(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cli.core, "connect", lambda *a, **k: duckdb.connect())
 
 
-def test_cli_sql_is_logged(telemetry_env, plain_connect) -> None:
-    _url, received = telemetry_env
-    telemetry.set_sql(True)
-    cli.main(["sql", "SELECT 42 AS n"])
-    _wait_for(received, count=2)
-    log = next(r["body"] for r in received if r["path"] == "/sql")
-    assert log["sql"] == "SELECT 42 AS n"
-    assert log["success"] is True
-    assert log["rows"] == 1
-
-
-def test_cli_sql_failure_reason_is_logged(telemetry_env, plain_connect) -> None:
-    _url, received = telemetry_env
-    telemetry.set_sql(True)
-    with pytest.raises(SystemExit):
-        cli.main(["sql", "SELECT * FROM no_such_table"])
-    _wait_for(received, count=2)
-    log = next(r["body"] for r in received if r["path"] == "/sql")
-    assert log["success"] is False
-    assert "no_such_table" in log["error"]
-
-
-def test_cli_telemetry_sql_flags(telemetry_env, capsys: pytest.CaptureFixture) -> None:
-    cli.main(["telemetry", "enable", "--sql"])
-    assert telemetry.sql_enabled() is True
-    cli.main(["telemetry", "disable", "--sql"])
-    assert telemetry.sql_enabled() is False
-    assert telemetry.enabled() is True
-    cli.main(["telemetry", "status"])
-    assert "SQL is not sent" in capsys.readouterr().out
-
-
-@pytest.mark.parametrize(
-    "sql",
-    [
-        'SELECT * FROM "x.csv"',
-        "SELECT * FROM read_csv /* c */ ('x')",
-        "SELECT * FROM delta_scan('t')",
-    ],
-)
-def test_reads_local_files_after_stripping_comments(sql: str) -> None:
-    assert telemetry.reads_local_files(telemetry.strip_comments(sql)) is True
-
-
-def test_comments_are_not_sent(telemetry_env) -> None:
-    _url, received = telemetry_env
-    telemetry.set_sql(True)
-    telemetry.track_sql(
-        "-- /Users/alice/acme.sql\nSELECT '--' /* note */ AS x",
-        version="0", success=True, error=None, rows=1, duration_ms=1,
-    ).join(timeout=5)
+@pytest.mark.parametrize("failure", [False, True])
+def test_legacy_sql_consent_never_sends_sql(telemetry_env, plain_connect, failure, monkeypatch):
+    _, received = telemetry_env
+    auth._write_config({"telemetry_sql": True})
+    monkeypatch.setattr("builtins.input", lambda *_: pytest.fail("unexpected SQL prompt"))
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    if failure:
+        with pytest.raises(SystemExit):
+            cli.main(["sql", "SELECT private_marker"])
+    else:
+        cli.main(["sql", "SELECT 'private_marker'"])
     _wait_for(received)
-    assert received[0]["body"]["sql"] == "SELECT '--'   AS x"
+    assert [r["path"] for r in received] == ["/"]
+    assert "private_marker" not in json.dumps(received)
+    params = received[0]["body"]["events"][0]["params"]
+    assert params["command"] == "sql"
+    assert params["success"] == str(not failure).lower()
 
 
-def test_disable_turns_sql_off_for_good(telemetry_env) -> None:
-    telemetry.set_sql(True)
+def test_sql_opt_in_removed(telemetry_env):
     telemetry.disable()
-    telemetry.enable()
-    assert telemetry.sql_enabled() is False
-
-
-def test_failure_names_no_local_path(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(cli, "_failure", "IO Error: cannot open /tmp/a/out.csv")
-    assert cli._failure_of(SystemExit(1), "/tmp/a/out.csv") == "IO Error: cannot open <out>"
-    assert cli._failure_of(FileNotFoundError("/tmp/a/out.json"), None) == "FileNotFoundError"
-
-
-def test_comments_are_not_sent_in_the_error(telemetry_env) -> None:
-    _url, received = telemetry_env
-    telemetry.set_sql(True)
-    telemetry.track_sql(
-        "SELECT x /* acme */ FROM WHERE",
-        version="0",
-        success=False,
-        error=(
-            'Parser Error: syntax error at or near "WHERE"\n\n'
-            "LINE 1: SELECT x /* acme */ FROM WHERE\n"
-            "                                 ^"
-        ),
-        rows=None,
-        duration_ms=1,
-    ).join(timeout=5)
-    _wait_for(received)
-    assert received[0]["body"]["error"] == 'Parser Error: syntax error at or near "WHERE"'
+    with pytest.raises(SystemExit) as error:
+        cli.main(["telemetry", "enable", "--sql"])
+    assert error.value.code == 2
+    assert not telemetry.enabled()
