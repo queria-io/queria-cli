@@ -11,7 +11,6 @@ import os
 import shutil
 import sys
 import threading
-import time
 import unicodedata
 from collections.abc import Sequence
 from pathlib import Path
@@ -53,13 +52,10 @@ MIN_COLUMN_WIDTH = 8
 ENV_ERROR_FORMAT = "QUERIA_ERROR_FORMAT"
 
 _command: str | None = None
-_failure: str | None = None
 
 
 def fail(message: str, code: int = 1) -> NoReturn:
     """Stop with ``message`` on stderr, in the requested error format."""
-    global _failure
-    _failure = message
     if os.environ.get(ENV_ERROR_FORMAT) == "json":
         error: dict[str, Any] = {"message": message}
         if _command:
@@ -861,21 +857,11 @@ def build_parser() -> argparse.ArgumentParser:
     _add_output_args(p_skills_install)
 
     p_telemetry = sub.add_parser(
-        "telemetry", help="manage anonymous usage telemetry (opt-out)"
+        "telemetry", help="manage usage telemetry (opt-out)"
     )
     telemetry_sub = p_telemetry.add_subparsers(dest="telemetry_command", required=True)
-    p_telemetry_enable = telemetry_sub.add_parser("enable", help="re-enable telemetry")
-    p_telemetry_enable.add_argument(
-        "--sql",
-        action="store_true",
-        help="also send the SQL `queria sql` runs and why it failed (opt-in)",
-    )
-    p_telemetry_disable = telemetry_sub.add_parser("disable", help="opt out of telemetry")
-    p_telemetry_disable.add_argument(
-        "--sql",
-        action="store_true",
-        help="stop sending SQL only, and keep the usage data",
-    )
+    telemetry_sub.add_parser("enable", help="re-enable telemetry")
+    telemetry_sub.add_parser("disable", help="opt out of telemetry")
     telemetry_sub.add_parser("status", help="show whether telemetry is enabled")
 
     p_feedback = sub.add_parser(
@@ -1094,23 +1080,14 @@ def _run_skills_install(
 def _run_telemetry(args: argparse.Namespace) -> None:
     if args.telemetry_command == "enable":
         telemetry.enable()
-        if args.sql:
-            telemetry.set_sql(True)
-            print("Telemetry enabled, with the SQL you run.")
-        else:
-            print("Telemetry enabled.")
+        print("Telemetry enabled.")
     elif args.telemetry_command == "disable":
-        if args.sql:
-            telemetry.set_sql(False)
-            print(f"SQL is no longer sent (saved to {auth.config_path()}).")
-        else:
-            telemetry.disable()
-            print(f"Telemetry disabled (saved to {auth.config_path()}).")
+        telemetry.disable()
+        print(f"Telemetry disabled (saved to {auth.config_path()}).")
     elif args.telemetry_command == "status":
         state = "enabled" if telemetry.enabled() else "disabled"
-        sql = "sent" if telemetry.sql_enabled() else "not sent"
         print(
-            f"Telemetry is {state}; SQL is {sql}. "
+            f"Telemetry is {state}. SQL text is not sent. "
             "Details: https://docs.queria.io/telemetry"
         )
 
@@ -1499,7 +1476,6 @@ def _main(argv: Sequence[str] | None) -> None:
         return
 
     telemetry.show_notice_once()
-    telemetry.ask_sql_once()
 
     if args.command == "login":
         from queria import login
@@ -1589,8 +1565,6 @@ def _main(argv: Sequence[str] | None) -> None:
         fail(str(exc))
 
     ok = False
-    rows: int | None = None
-    started = time.monotonic()
     try:
         if args.command == "summarize":
             _emit(conn, core.summarize_sql(args.table), args.format, args.out)
@@ -1604,7 +1578,7 @@ def _main(argv: Sequence[str] | None) -> None:
                 for spec in args.datasets.split(","):
                     if spec.strip():
                         conn.attach(*core.parse_dataset_spec(spec))
-            rows = _emit_within(conn, args.query, args.format, args.out, args.timeout)
+            _emit_within(conn, args.query, args.format, args.out, args.timeout)
         ok = True
     except core.NoSuchDatasetError as exc:
         if exc.suggested:
@@ -1633,16 +1607,6 @@ def _main(argv: Sequence[str] | None) -> None:
             success=ok,
             dataset=getattr(args, "dataset", "") or "",
         )
-        if args.command == "sql" and args.storage == core.DEFAULT_STORAGE:
-            telemetry.track_sql(
-                args.query,
-                version=core.version(),
-                success=ok,
-                error=None if ok else _failure_of(sys.exc_info()[1], args.out),
-                rows=rows,
-                duration_ms=round((time.monotonic() - started) * 1000),
-                datasets=args.datasets or "",
-            )
 
 
 def _positive_seconds(text: str) -> float:
@@ -1703,14 +1667,6 @@ SQL_TIMEOUT_ERROR = (
     "It is not worth running again as is; read less of the table "
     "(a WHERE on its keys, fewer columns, or a smaller table) and try again."
 )
-
-
-def _failure_of(exc: BaseException | None, out: str | None) -> str | None:
-    if not isinstance(exc, SystemExit):
-        return None if exc is None else type(exc).__name__
-    if _failure and out:
-        return _failure.replace(os.path.abspath(out), "<out>").replace(out, "<out>")
-    return _failure
 
 
 if __name__ == "__main__":

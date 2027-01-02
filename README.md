@@ -142,7 +142,7 @@ Queria's MCP server runs at `https://mcp.queria.io/hub`; add that URL to your MC
 
 ## Telemetry
 
-The CLI sends anonymous usage data: the command name, whether it succeeded, the CLI version and the dataset name. We use it to improve the tool. It never sends file paths or personal information. It sends the SQL you run only if you agree when it asks, which it does once, at a terminal (`queria telemetry enable --sql` / `disable --sql` change it later). To turn all of it off, use any of these:
+Usage telemetry includes the command name, outcome, version and target dataset. An API token can associate events with your account. The CLI does not send SQL text, results or error messages as telemetry. To opt out:
 
 ```bash
 queria telemetry disable        # saved to the config file
