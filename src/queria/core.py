@@ -12,6 +12,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Sequence
+from typing import Any
 
 import duckdb
 
@@ -439,14 +440,22 @@ class Connection:
             _validate_version(version)
         published = _read_json(self._read_text(f"{root}{_VERSION_LIST}"))
         entries = published.get("resources") if isinstance(published, dict) else None
+        entries = entries if isinstance(entries, list) else []
         releases = [
             entry
-            for entry in (entries if isinstance(entries, list) else [])
+            for entry in entries
             if isinstance(entry, dict)
-            and _NUMBER_RE.match(str(entry.get("fdl:version")))
+            and _NUMBER_RE.match(_release_number(entry))
             and _VERSION_ID_RE.match(str(entry.get("fdl:commit")))
         ]
         if version is None:
+            # Skipping an entry could return an earlier version as the latest one
+            if len(releases) != len(entries):
+                raise ValueError(
+                    f"{dataset} lists a version this release of queria cannot read. "
+                    "Upgrade queria, or name a version: "
+                    f"`queria dataset versions {dataset}` lists them."
+                )
             readable = [
                 r for r in releases if not (r.get("fdl:withdrawn") or r.get("fdl:expired"))
             ]
@@ -454,7 +463,7 @@ class Connection:
                 raise NoSuchDatasetError(dataset, f"{dataset} has no published version.")
             return max(readable, key=_version_number)["fdl:commit"]
         for release in releases:
-            if version in (release["fdl:version"], release["fdl:commit"]):
+            if version in (_release_number(release), release["fdl:commit"]):
                 if release.get("fdl:withdrawn") or release.get("fdl:expired"):
                     raise ValueError(f"{dataset}@{version} is past retention or withdrawn.")
                 return release["fdl:commit"]
@@ -775,8 +784,13 @@ def _fdl_root(catalog_url: str) -> str | None:
     return None
 
 
-def _version_number(release: dict[str, str]) -> tuple[int, ...]:
-    return tuple(int(part) for part in release["fdl:version"].split("."))
+def _release_number(release: dict[str, Any]) -> str:
+    """The version number of an entry: `fdl:version`, or `name` where there is none."""
+    return str(release["fdl:version"] if "fdl:version" in release else release.get("name"))
+
+
+def _version_number(release: dict[str, Any]) -> tuple[int, ...]:
+    return tuple(int(part) for part in _release_number(release).split("."))
 
 
 def _no_version_message(dataset: str, version: str) -> str:
