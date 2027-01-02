@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.77.1 (2027-01-02)
+
+### Bug Fixes
+
+- Read versions numbered by name in the version list
+  ([#65](https://github.com/queria-io/queria-cli/pull/65),
+  [`b99e40b`](https://github.com/queria-io/queria-cli/commit/b99e40bf8473acf8e87265e608c2bc568cca27a7))
+
+
 ## v0.77.0 (2027-01-02)
 
 ### Bug Fixes
