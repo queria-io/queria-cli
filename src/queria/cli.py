@@ -727,9 +727,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_fdl_credential = auth_sub.add_parser(
         "fdl-credential",
-        help="answer fdl's credential helper (for fdl, not people)",
+        help="register Queria credentials for FDL, or respond to FDL",
     )
-    p_fdl_credential.add_argument("operation", help="get (others do nothing)")
+    p_fdl_credential.add_argument("operation", help="register, or get/token for FDL only")
 
     _add_dataset_parser(sub)
     fdl_v2.add_parser(sub)
@@ -902,6 +902,24 @@ def _register_fdl_helper(storage: str) -> None:
         )
 
 
+def _configure_fdl_process(*, remove: bool = False, required: bool = False) -> None:
+    from queria import fdl_credential
+
+    path = fdl_credential.credentials_path()
+    try:
+        result = fdl_credential.configure_process(remove=remove)
+    except (OSError, ValueError):
+        # The file may contain other credentials. Never print parser errors.
+        result = "kept"
+    if result == "kept":
+        message = f"Left {path} unchanged. Check existing FDL credentials and file permissions."
+        if required:
+            fail(message)
+        print(message, file=sys.stderr)
+    elif result == "added" or required:
+        print(f"FDL uses queria for {fdl_credential.DATASETS} ({path}).")
+
+
 def _run_auth(args: argparse.Namespace) -> None:
     if args.auth_command == "set-token":
         try:
@@ -937,6 +955,7 @@ def _run_auth(args: argparse.Namespace) -> None:
 
         login.run(no_browser=args.no_browser, scopes=(args.scopes,))
     elif args.auth_command == "clear":
+        _configure_fdl_process(remove=True)
         if auth.clear_token():
             print(f"Token removed from {auth.config_path()}")
         else:
@@ -1470,7 +1489,19 @@ def _main(argv: Sequence[str] | None) -> None:
     if args.command == "auth" and args.auth_command == "fdl-credential":
         from queria import fdl_credential
 
-        if args.operation == "get":
+        if args.operation in ("register", "token"):
+            if args.storage.rstrip("/") != core.DEFAULT_STORAGE:
+                fail("FDL credential registration only supports the default Queria storage.")
+            if args.operation == "token" and sys.stdout.isatty():
+                fail("This operation is for FDL only.")
+            token, _ = auth.resolve_token(args.token)
+            if not token:
+                fail("Log in first with queria login.")
+            if args.operation == "register":
+                _configure_fdl_process(required=True)
+            else:
+                sys.stdout.write(token)
+        elif args.operation == "get":
             token, _ = auth.resolve_token(args.token)
             sys.stdout.write(fdl_credential.answer(sys.stdin.read(), token, args.storage))
         return
@@ -1482,9 +1513,12 @@ def _main(argv: Sequence[str] | None) -> None:
 
         login.run(no_browser=args.no_browser)
         _register_fdl_helper(args.storage)
+        if args.storage.rstrip("/") == core.DEFAULT_STORAGE:
+            _configure_fdl_process()
         return
 
     if args.command == "logout":
+        _configure_fdl_process(remove=True)
         if auth.clear_token():
             print(f"Token removed from {auth.config_path()}")
         else:

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import os
+import shlex
 import sys
 
 from queria import api, auth, core
@@ -86,11 +88,12 @@ def run_create(args: argparse.Namespace) -> int:
             raise CommandError(HANDLE_REQUIRED.format(url=api.base_url())) from exc
         raise
     print(f"Created {dataset.slug} ({dataset.visibility}).")
-    remote = remote_url(args, dataset)
-    print(
-        f"Fill it with: fdl clone {remote}/ .fdl/work.sqlite, "
-        f"then fdl commit and fdl push"
-    )
+    remote = remote_url(args, dataset).rstrip("/")
+    registry = os.environ.get("FDL_REGISTRY", f"{core.DEFAULT_STORAGE}/datasets")
+    target = dataset.slug if remote == f"{registry.rstrip('/')}/{dataset.slug}" else remote + "/"
+    print("From your FDL project (after fdl init and adding data), run:")
+    print(f"  fdl host add --gateway {shlex.quote(target)}")
+    print('  fdl publish -m "Initial publication"')
     return 0
 
 

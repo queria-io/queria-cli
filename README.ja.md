@@ -44,6 +44,12 @@ fdl commit .fdl/work.sqlite --assets build/assets -m "Build" && fdl push .fdl/wo
 
 手順の全体は[データを公開する](https://docs.queria.io/publish)を参照してください。
 
+### FDL でログイン情報を使う
+
+`uv tool install fdl-cli` などで FDL を別の環境にインストールし、`queria` と `fdl` の両方に PATH を通してください。`queria login` で設定できます。ログイン済みなら `queria auth fdl-credential register` を一度実行します。
+
+FDL 0.58 以降は `https://data.queria.io/datasets/` にアクセスするときに Queria からトークンを受け取ります。`~/.config/fdl/credentials.toml`（または `FDL_CREDENTIALS_FILE`）には取得用のコマンドだけを追加し、既存の認証設定は保持します。`queria logout` で追加した設定を外します。
+
 ### 識別子を点検する
 
 コードの列に識別子（`entity: jp.city`）を付けると、ほかの人が自分のテーブルと結合できます。`queria dataset lint` は、識別子の無いコードの列を一覧にします。

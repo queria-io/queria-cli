@@ -101,6 +101,7 @@ def test_login_browser_flow_saves_token(
     from queria import fdl_credential
 
     assert fdl_credential.HELPER in fdl_credential.config_path().read_text()
+    assert fdl_credential.DATASETS in fdl_credential.credentials_path().read_text()
 
 
 def test_login_sends_the_same_device_id_every_time(
