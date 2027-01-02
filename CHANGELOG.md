@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.76.4 (2027-01-02)
+
+### Bug Fixes
+
+- Stop sending SQL text and errors in CLI telemetry
+  ([#63](https://github.com/queria-io/queria-cli/pull/63),
+  [`5225d2a`](https://github.com/queria-io/queria-cli/commit/5225d2a834589d56de08edaba0e0b272753c5b20))
+
+
 ## v0.76.3 (2027-01-01)
 
 ### Bug Fixes
