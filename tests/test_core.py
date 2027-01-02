@@ -1034,6 +1034,37 @@ def test_an_iceberg_version_that_cannot_be_read_is_named(
             conn.attach("alice/sales", version=version)
 
 
+def _list_versions(gateway, *entries: dict) -> None:
+    gateway.objects["/datasets/alice/sales/datapackage.json"] = json.dumps(
+        {"resources": list(entries)}
+    ).encode()
+
+
+@pytest.mark.parametrize(
+    "older",
+    [_release("9.0.0", _OLD), {"name": "9.0.0", "fdl:commit": _OLD}],
+    ids=["mixed", "named only"],
+)
+def test_a_version_numbered_by_its_name_is_read(iceberg, resolver, older: dict) -> None:
+    _list_versions(iceberg, older, {"name": "10.0.0", "fdl:commit": _NEW})
+    with queria.connect(iceberg.url, api_url=resolver.url) as conn:
+        conn.attach("alice/sales")
+        assert conn.sql("SELECT * FROM sales.main.orders").columns == ["after"]
+        conn.attach("alice/sales", alias="old", version="9.0.0")
+        assert conn.sql("SELECT * FROM old.main.orders").columns == ["before"]
+
+
+def test_an_unreadable_version_does_not_make_an_earlier_one_the_latest(
+    iceberg, resolver
+) -> None:
+    _list_versions(iceberg, _release("9.0.0", _OLD), {"fdl:commit": _NEW})
+    with queria.connect(iceberg.url, api_url=resolver.url) as conn:
+        with pytest.raises(ValueError, match="Upgrade queria"):
+            conn.attach("alice/sales")
+        conn.attach("alice/sales", version="9.0.0")
+        assert conn.sql("SELECT * FROM sales.main.orders").columns == ["before"]
+
+
 def test_sql_prints_what_the_catalog_answered(storage: str, resolver, monkeypatch) -> None:
     from queria import cli
 
